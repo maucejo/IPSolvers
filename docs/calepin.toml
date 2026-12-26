@@ -41,7 +41,7 @@ exclude = ["_lib/**", "_site/**", ".venv/**", "README.md"]
 
 [toc]
 enabled = true
-depth = 2
+depth = 4   # subsections are only displayed in the current section (theme/js/se-toc.js)
 floating = true
 
 # ---------------------------------------------------------------------------

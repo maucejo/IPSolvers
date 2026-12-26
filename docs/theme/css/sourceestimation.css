@@ -1235,3 +1235,9 @@ html[data-theme="dark"]:root {
 .calepin-website-main table.se-grid-table.se-grid-fill {
   width: 100%;
 }
+
+/* ------------------------------------------------------------ On this page */
+/* Subsections outside the current section (theme/js/se-toc.js) */
+.calepin-website-toc nav li.se-toc-hidden {
+  display: none;
+}
