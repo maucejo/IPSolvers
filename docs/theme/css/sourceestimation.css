@@ -1241,3 +1241,67 @@ html[data-theme="dark"]:root {
 .calepin-website-toc nav li.se-toc-hidden {
   display: none;
 }
+
+/* Narrow screens (breakpoint of Calepin, which hides the table): button at the bottom right
+   opening the table as a pop-up panel (theme/js/se-toc.js). Both stay below the backdrop of the
+   navigation drawer. */
+.se-toc-button {
+  display: none;
+}
+
+@media screen and (max-width: 56rem) {
+  .se-toc-button {
+    position: fixed;
+    right: calc(1rem + env(safe-area-inset-right, 0px));
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    z-index: calc(var(--calepin-z-backdrop, 25) - 1);
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    color: var(--calepin-color-accent-contrast);
+    background: var(--calepin-color-accent-strong);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  }
+
+  .se-toc-button:focus-visible {
+    outline: 2px solid var(--calepin-color-accent);
+    outline-offset: 3px;
+  }
+
+  .se-toc-button svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .calepin-website-toc.se-toc-open {
+    position: fixed;
+    top: auto;
+    right: calc(1rem + env(safe-area-inset-right, 0px));
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    z-index: calc(var(--calepin-z-backdrop, 25) - 1);
+    display: block;
+    box-sizing: border-box;
+    width: min(20rem, 100vw - 2rem);
+    max-height: min(28rem, 100dvh - var(--calepin-topbar-height) - 6rem);
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--calepin-color-border);
+    border-radius: var(--calepin-radius-md);
+    background: var(--calepin-color-background);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  }
+
+  .calepin-website-toc.se-toc-open a {
+    padding-block: 0.4rem;      /* touch targets */
+  }
+
+  .calepin-website-toc.se-toc-open nav li.se-toc-hidden {
+    display: block;
+  }
+}

@@ -5,11 +5,27 @@
  * follows it and hides (class `se-toc-hidden`, see theme/css/sourceestimation.css) the entries
  * whose parent is neither the current entry nor one of its ancestors. Without JavaScript, all the
  * entries stay visible. Depth of the table: [toc] in calepin.toml.
+ *
+ * On narrow screens, where Calepin hides the table, a floating button at the bottom right opens it
+ * as a pop-up panel, with all its entries: any subsection is reached with a single tap.
  */
 (() => {
   "use strict";
 
   const PADDING = 12;                                // margin around the current entry [px]
+
+  const ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M8 12h12M8 18h12"/></svg>`;
+
+  // Scrolls the table so that the link is visible
+  function reveal(toc, link) {
+    const box = toc.getBoundingClientRect();
+    const { top, bottom } = link.getBoundingClientRect();
+    let shift = 0;
+    if (top < box.top + PADDING) shift = top - box.top - PADDING;
+    else if (bottom > box.bottom - PADDING) shift = bottom - box.bottom + PADDING;
+    toc.scrollTo({ top: toc.scrollTop + shift, behavior: "instant" });
+  }
 
   // Entries of the flat list, each with its parent: the closest previous entry of lower level
   function readEntries(toc) {
@@ -23,9 +39,7 @@
     });
   }
 
-  function run() {
-    const toc = document.querySelector(".calepin-website-toc");
-    if (!toc) return;
+  function unfoldCurrentSection(toc) {
     const entries = readEntries(toc);
     if (!entries.some((entry) => entry.parent)) return;
 
@@ -41,21 +55,56 @@
       for (const { li, parent } of entries) {
         li.classList.toggle("se-toc-hidden", parent !== null && !open.has(parent));
       }
-      if (active) reveal(active.link);
-    }
-
-    // Calepin scrolls the table before the entries are shown or hidden: redo it on the new layout
-    function reveal(link) {
-      const box = toc.getBoundingClientRect();
-      const { top, bottom } = link.getBoundingClientRect();
-      let shift = 0;
-      if (top < box.top + PADDING) shift = top - box.top - PADDING;
-      else if (bottom > box.bottom - PADDING) shift = bottom - box.bottom + PADDING;
-      toc.scrollTo({ top: toc.scrollTop + shift, behavior: "instant" });
+      // Calepin scrolls the table before the entries are shown or hidden: redo it on the new layout
+      if (active) reveal(toc, active.link);
     }
 
     new MutationObserver(update).observe(toc, { subtree: true, attributeFilter: ["class"] });
     update();
+  }
+
+  // Button and pop-up panel of the narrow screens (only displayed there, see the style sheet)
+  function addPopup(toc) {
+    if (!toc.querySelector("a")) return;
+    toc.id ||= "se-toc";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "se-toc-button";
+    button.innerHTML = ICON;
+    button.setAttribute("aria-label", "On this page");
+    button.setAttribute("aria-controls", toc.id);
+    button.setAttribute("aria-expanded", "false");
+    toc.before(button);                              // the panel follows the button in the tab order
+
+    const isOpen = () => toc.classList.contains("se-toc-open");
+
+    function setOpen(open) {
+      toc.classList.toggle("se-toc-open", open);
+      button.setAttribute("aria-expanded", String(open));
+      const active = open && toc.querySelector("a.active");
+      if (active) reveal(toc, active);
+    }
+
+    button.addEventListener("click", () => setOpen(!isOpen()));
+    toc.addEventListener("click", (event) => {
+      if (event.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (isOpen() && !toc.contains(event.target) && !button.contains(event.target)) setOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !isOpen()) return;
+      setOpen(false);
+      button.focus();
+    });
+  }
+
+  function run() {
+    const toc = document.querySelector(".calepin-website-toc");
+    if (!toc) return;
+    unfoldCurrentSection(toc);
+    addPopup(toc);
   }
 
   if (document.readyState === "loading") {
