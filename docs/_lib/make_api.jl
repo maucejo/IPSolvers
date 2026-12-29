@@ -1,4 +1,4 @@
-# Generates reference/api.typ from the docstrings of the exported symbols of SourceEstimation.jl.
+# Generates reference/api.typ from the docstrings of the exported symbols of SourceEstimation.jl, and updates the version displayed on the home page (index.typ).
 #
 #   julia --project=docs docs/_lib/make_api.jl      (from the repository root)
 #   julia --project=. _lib/make_api.jl              (from docs/)
@@ -252,4 +252,15 @@ function write_page(path)
     return path
 end
 
+# Version badge of the home page
+function update_version(path)
+    pattern = r"^#let version = \".*\"$"m
+    source = read(path, String)
+    occursin(pattern, source) || error("`#let version = \"...\"` not found in $path")
+    result = replace(source, pattern => "#let version = \"$(pkgversion(MOD))\"")
+    result == source || write(path, result)
+    return path
+end
+
 println("Written ", write_page(OUT))
+println("Version ", pkgversion(MOD), " in ", update_version(joinpath(dirname(@__DIR__), "index.typ")))

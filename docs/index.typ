@@ -18,7 +18,11 @@
 include(isfile("_lib/setup.jl") ? "_lib/setup.jl" : "../_lib/setup.jl")
 ```
 
+// Updated by _lib/make_api.jl
+#let version = "0.6.0"
+
 #hero(
+  version: version,
   name: [SourceEstimation.jl],
   text: [Regularized inverse problems, the Julian way],
   tagline: [Reconstruct forces and identify sources from vibration or acoustic measurements. One verb, four nouns: describe the problem, choose a prior and a formulation, and solve.],

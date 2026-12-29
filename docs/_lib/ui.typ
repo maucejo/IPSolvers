@@ -28,10 +28,13 @@
   red: "#CB3C33",
 )
 
-// VitePress-like hero: name, text, tagline, action buttons and image
-#let hero(name: none, text: none, tagline: none, actions: (), image: none, install: none) = {
+// VitePress-like hero: version badge (linked to the release notes), name, text, tagline, action buttons and image
+#let hero(version: none, name: none, text: none, tagline: none, actions: (), image: none, install: none) = {
   html.elem("section", attrs: (class: "se-hero"))[
     #_div("se-hero-main")[
+      #if version != none {
+        html.elem("a", attrs: (class: "se-version", href: "reference/release-notes.html"))[Version #version]
+      }
       #html.elem("h1", attrs: (class: "se-hero-name"))[#name]
       #html.elem("p", attrs: (class: "se-hero-text"))[#text]
       #html.elem("p", attrs: (class: "se-hero-tagline"))[#tagline]
