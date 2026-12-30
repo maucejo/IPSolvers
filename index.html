@@ -4330,7 +4330,8 @@ html[data-theme="dark"]:root {
     height: 1.35rem;
   }
 
-  .calepin-website-toc.se-toc-open {
+  .calepin-website-toc.se-toc-open,
+  .se-home-menu:popover-open {
     position: fixed;
     top: auto;
     right: calc(1rem + env(safe-area-inset-right, 0px));
@@ -4356,6 +4357,52 @@ html[data-theme="dark"]:root {
   .calepin-website-toc.se-toc-open nav li.se-toc-hidden {
     display: block;
   }
+}
+
+/* Pop-up menu of the home page (theme/partials/home-menu.html), which has no sidebar: opened by the
+   button above, when Calepin hides the items of the top bar */
+.se-home-menu {
+  display: none;
+}
+
+.se-home-menu:popover-open {
+  left: auto;
+  margin: 0;
+  color: var(--calepin-color-text);
+}
+
+.se-home-menu :is(nav, nav ul, nav li) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.se-home-menu p {
+  margin: 0.9rem 0 0.2rem;
+  padding-left: 0.6rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.se-home-menu ul:first-child:not(:has(li)) + p {
+  margin-top: 0;
+}
+
+.se-home-menu a {
+  display: block;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--calepin-radius-sm);
+  color: var(--calepin-color-muted);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.se-home-menu a:hover {
+  color: var(--calepin-color-text);
+  background: var(--calepin-surface-muted);
 }
 
     </style>
@@ -4565,6 +4612,124 @@ Threads: 1 default, 1 interactive, 1 GC (on 16 virtual cores)</code></pre></div>
 <span class="calepin-syntax-scope-38">}</span></code></pre></div>
         </div>
     </main>
+<button type="button" class="se-toc-button se-home-button" popovertarget="se-home-menu" aria-label="Menu" title="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M8 12h12M8 18h12"></path></svg></button>
+    <div id="se-home-menu" class="se-home-menu" popover>
+        <nav aria-label="Pages">
+            
+            
+            <ul>
+                
+                
+                
+            </ul>
+            
+            <p>Tutorials</p>
+            <ul>
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="getting-started.html" aria-label="Getting started">Getting started</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/point-force.html" aria-label="Localizing a point force">Localizing a point force</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/groups.html" aria-label="Group regularization">Group regularization</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/space-frequency.html" aria-label="Space–frequency problems">Space–frequency problems</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/time-domain.html" aria-label="Time-domain reconstruction">Time-domain reconstruction</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/uncertainty.html" aria-label="Uncertainty quantification">Uncertainty quantification</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/full-bayesian.html" aria-label="Full Bayesian inference">Full Bayesian inference</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="tutorials/visualization.html" aria-label="Visualizing solutions and algorithms">Visualizing solutions and algorithms</a></li>
+
+                
+            </ul>
+            
+            <p>Theory</p>
+            <ul>
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/inverse-problems.html" aria-label="Linear inverse problems">Linear inverse problems</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/data-preparation.html" aria-label="Data preparation">Data preparation</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/regularization.html" aria-label="Regularization">Regularization</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/bayesian.html" aria-label="Bayesian regularization">Bayesian regularization</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/algorithms.html" aria-label="Algorithms">Algorithms</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/uncertainty.html" aria-label="Posterior uncertainty">Posterior uncertainty</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/performance.html" aria-label="Performance indicators">Performance indicators</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="theory/references.html" aria-label="Bibliography">Bibliography</a></li>
+
+                
+            </ul>
+            
+            <p>References</p>
+            <ul>
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="reference/api.html" aria-label="API reference">API reference</a></li>
+
+                
+                
+
+<li class="calepin-website-sidebar-link"><a href="reference/release-notes.html" aria-label="Release notes">Release notes</a></li>
+
+                
+            </ul>
+            
+        </nav>
+    </div>
 
 
 

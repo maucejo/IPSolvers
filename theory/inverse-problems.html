@@ -4330,7 +4330,8 @@ html[data-theme="dark"]:root {
     height: 1.35rem;
   }
 
-  .calepin-website-toc.se-toc-open {
+  .calepin-website-toc.se-toc-open,
+  .se-home-menu:popover-open {
     position: fixed;
     top: auto;
     right: calc(1rem + env(safe-area-inset-right, 0px));
@@ -4356,6 +4357,52 @@ html[data-theme="dark"]:root {
   .calepin-website-toc.se-toc-open nav li.se-toc-hidden {
     display: block;
   }
+}
+
+/* Pop-up menu of the home page (theme/partials/home-menu.html), which has no sidebar: opened by the
+   button above, when Calepin hides the items of the top bar */
+.se-home-menu {
+  display: none;
+}
+
+.se-home-menu:popover-open {
+  left: auto;
+  margin: 0;
+  color: var(--calepin-color-text);
+}
+
+.se-home-menu :is(nav, nav ul, nav li) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.se-home-menu p {
+  margin: 0.9rem 0 0.2rem;
+  padding-left: 0.6rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.se-home-menu ul:first-child:not(:has(li)) + p {
+  margin-top: 0;
+}
+
+.se-home-menu a {
+  display: block;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--calepin-radius-sm);
+  color: var(--calepin-color-muted);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.se-home-menu a:hover {
+  color: var(--calepin-color-text);
+  background: var(--calepin-surface-muted);
 }
 
     </style>
