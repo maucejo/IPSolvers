@@ -119,6 +119,7 @@ body {
 .calepin-website-topbar nav a:not(.calepin-site-brand) {
   font-size: 0.9rem;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .calepin-website-topbar nav a:not(.calepin-site-brand):hover,
@@ -1221,6 +1222,26 @@ html[data-theme="dark"]:root {
 
 .calepin-website-search:hover::before {
   color: var(--calepin-color-text);
+}
+
+/* Medium screens: compact button, for the menu to fit on one line */
+@media (min-width: 56.001rem) and (max-width: 66rem) {
+  .calepin-website-topbar .calepin-website-search-item {
+    min-width: 0;
+  }
+
+  .calepin-website-search {
+    width: 6.5rem;
+  }
+
+  .calepin-website-search input.calepin-website-search-input[type="search"] {
+    min-width: 0;
+    padding-right: 0.5rem;
+  }
+
+  .calepin-website-search::after {
+    display: none;
+  }
 }
 
 /* The suggestions below the navbar are replaced by the modal */
