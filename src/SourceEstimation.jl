@@ -31,7 +31,7 @@ module SourceEstimation
 using LinearAlgebra
 using Random: Random, AbstractRNG
 using SparseArrays: SparseArrays, AbstractSparseMatrix, SparseMatrixCSC, sparse, spdiagm, blockdiag, findnz, rowvals, nonzeros, nzrange
-using Statistics: quantile, median, mean
+using Statistics: quantile, quantile!, median, mean
 using SpecialFunctions: loggamma, digamma, erfinv, besselkx
 
 # Types ------------------------------------------------------------------------------------
@@ -50,7 +50,7 @@ include("types/formulations.jl") # additive, multiplicative, Bayesian formulatio
 export Additive, Multiplicative, Bayesian, Estimated, Fixed
 
 include("types/algorithms.jl")   # resolution algorithms
-export IR, MAP, Gibbs, ModeApproximation, ScaleMixture
+export IR, MAP, FixedDamping, AdaptiveDamping, Gibbs, ModeApproximation, ScaleMixture
 
 include("types/solution.jl")     # result type
 export InverseSolution

@@ -50,12 +50,12 @@ Optimal Bayesian regularization: MAP of the hierarchical model, alternating the 
 **Outputs**
 - `sol` - `InverseSolution`: MAP estimate, regularization parameters `λ_g = τs_g/τn` of the MAP in `u` — `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data,`‖y - Hu‖²_R + Σ_g λ_g ‖L_g u_g‖_q^q` for complex data —, hyperparameters `(τn, τs, q)` in `sol.hyper`, convergence information and, if requested, posterior precision
 """
-function solve_joint(prob::InverseProblem, f::Bayesian, ::MAP; R = nothing, precision = false, tol = 1e-8, maxiter = 100, inner_tol = 1e-8, inner_maxiter = 100, init = nothing, trace = false)
+function solve_joint(prob::InverseProblem, f::Bayesian, alg::MAP; R = nothing, precision = false, tol = 1e-8, maxiter = 100, inner_tol = 1e-8, inner_maxiter = 100, init = nothing, trace = false)
     c, reg = setup(prob, f.prior, R)
     s = normalization(c, f.τs)
     cn = normalize_cache(c, s)                       # resolution in normalized units (`utils/scaling.jl`)
     return map_solve(prob, f, cn, c, s, reg, noise_spec(f.τn, R), posterior_request(precision),
-                     tol, maxiter, inner_tol, inner_maxiter, map_init(starting_point(init, c), cn, reg, s), recorder(trace))
+                     tol, maxiter, inner_tol, inner_maxiter, map_init(starting_point(init, c), cn, reg, s), recorder(trace), alg.damping)
 end
 
 # Initial single-parameter solution, in normalized units: parameters of the Tikhonov solution and of the IR fixed point started from it. L-curve by default, heuristic value for sparse operators (no SVD available); the value given by the user is that of the original problem, whose conversion depends on the shape of each group.
@@ -70,11 +70,11 @@ map_init(U::AbstractMatrix, c, reg, s) = normalized_unknown(U, s)
 
 # Starting point of the alternate updates: `U`, weights `D`, damping `ε` of the groups and signal precisions `τs`.
 # Single-parameter problem: IR fixed point started from the Tikhonov solution, then most probable precisions given λ0.
-function map_start(init::Tuple, f, sys, reg, τnspec, q, tol, maxiter)
+function map_start(init::Tuple, f, sys, reg, τnspec, q, tol, maxiter, rule)
     c = sys.c
     F = field(eltype(c))
     U0 = initial_solution(sys, reg, init[1])[1]
-    ε = dampings(reg, apply(reg.L, U0))
+    ε = damping_parameters(rule, reg, apply(reg.L, U0))
     st = reweighting(sys, reg, Additive(f.prior, init[2]), U0, ε; tol, maxiter)
     τn = initial_noise_precision(τnspec, sys, st.D, ndata(c))
     τs = initial_signal_precision(f.τs, [group_parameter(st.λ, g) * τn for g in eachindex(q)], ngroups(reg))
@@ -82,28 +82,28 @@ function map_start(init::Tuple, f, sys, reg, τnspec, q, tol, maxiter)
 end
 
 # Field given by the user: modes of the full conditionals of the precisions given `U` and the shapes of the prior, as for the Gibbs sampler
-function map_start(U::AbstractMatrix, f, sys, reg, τnspec, q, tol, maxiter)
+function map_start(U::AbstractMatrix, f, sys, reg, τnspec, q, tol, maxiter, rule)
     c = sys.c
     F = field(eltype(c))
     V = apply(reg.L, U)
-    ε = dampings(reg, V)
+    ε = damping_parameters(rule, reg, V)
     τn = update_noise_precision(τnspec, F, ndata(c), residual_norm2!(sys, U))
     τs = initial_signal_precision(f.τs, [signal_precision(F, view(V, reg.rows[g], :), q[g]) for g in eachindex(q)], ngroups(reg))
     W = zeros(real(eltype(c)), reg.nout, c.ns)
-    reweight!(W, zeros(real(eltype(c)), ngroups(reg)), reg, V, ε)
+    reweight!(W, zeros(real(eltype(c)), ngroups(reg)), reg, V, current_damping!(ε, reg, V))
     D = scale_weights!(similar(W), W, τs ./ τn, reg)
     return (; U, D, ε, τn, τs)
 end
 
 # Function barrier (see `ir_solve`); `c`: cache of the normalized problem, `c0`: cache of the original one, `s`: scales
-function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inner_tol, inner_maxiter, init, rec)
+function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inner_tol, inner_maxiter, init, rec, rule)
     τnspec = normalized_noise(τnspec0, s)
     F = field(eltype(c))
     q = Float64[shape(t) for t in reg.terms]
     N = ndata(c)
 
     sys = linear_system(c, reg.L)
-    U, D, ε, τn, τs = map_start(init, f, sys, reg, τnspec, q, inner_tol, inner_maxiter)
+    U, D, ε, τn, τs = map_start(init, f, sys, reg, τnspec, q, inner_tol, inner_maxiter, rule)
 
     W = zeros(real(eltype(c)), reg.nout, c.ns)
     Vbuf = smoothing_buffer(reg.L, U)

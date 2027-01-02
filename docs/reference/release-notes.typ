@@ -9,6 +9,12 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
+= Unreleased
+
+== Improvements
+
+- `IR` and `MAP`: the keyword `damping` selects the damping of the iteratively reweighted weights, `FixedDamping()` (default, unchanged) or `AdaptiveDamping()`, which computes it again at each iteration (see the #link("../theory/algorithms.html#damping")[theory page]).
+
 = v0.6.0
 
 == Changes of convention
