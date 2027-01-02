@@ -8,7 +8,7 @@
     for f in SourceEstimation.PLOT_FUNCTIONS
         err = try f(1); nothing catch e; e end
         @test occursin("using CairoMakie", sprint(showerror, err))
-        @test Base.Docs.hasdoc(SourceEstimation, nameof(f))
+        @test haskey(Base.Docs.meta(SourceEstimation), Base.Docs.Binding(SourceEstimation, nameof(f)))   # `hasdoc` needs Julia 1.11
     end
 end
 
