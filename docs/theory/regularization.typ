@@ -169,8 +169,10 @@ $ hat(bold(u)) = (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(Lambda) bold(L))^(-
 
 with $bold(Lambda)$ the diagonal matrix of the $lambda_g$. The #link(<mpmr>)[multi-parameter multiplicative regularization] avoids this manual tuning.
 
-#calepin.elements.callout(kind: "warning")[
-Selecting the $lambda_g$ automatically is not available yet. Choosing each $lambda_g$ from the whole data fidelity term and the penalty of its group only, the other groups keeping their current parameters, is the natural extension of the rules, but it raises several difficulties: the fast spectral formulas of the single-parameter rules no longer apply (the solution must be recomputed for each tested value), the GCV and Bayesian criteria have to be re-derived, and the coupled update of the parameters is not guaranteed to converge.
+#calepin.elements.callout(kind: "note")[
+*One $bold(lambda_g)$ per group, selected automatically.* The parameter choice rules do not do it, but the #link("bayesian.html#marginal-likelihood")[marginal likelihood] does: `solve(prob, Bayesian(Groups(...); q = Fixed()), EmpiricalBayes())` estimates $tau_n$ and one $tau_(s,g)$ per group, and returns $lambda_g = tau_(s,g) slash tau_n$ in `sol.λ`. This vector can be given to `Additive`, with the same terms.
+
+Extending the rules is another matter. Choosing each $lambda_g$ from the whole data fidelity term and the penalty of its group only, the other groups keeping their current parameters, is the natural extension of the rules, but it raises several difficulties: the fast spectral formulas of the single-parameter rules no longer apply (the solution must be recomputed for each tested value), the GCV and Bayesian criteria have to be re-derived, and the coupled update of the parameters is not guaranteed to converge.
 ]
 
 == Parameter choice rules <parameter-choice>

@@ -66,6 +66,9 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-SquareRootPrior>)[`SquareRootPrior`]], [type], [Bayesian L-curve], [Square-root L-curve `(√(m τn) ‖y - Hu‖, √(K τs) ‖Lu‖)`: inverse Gamma hyperpriors built from guess values of the precisions (Antoni et al., 2023, Eq. (66)).],
   [#link(<api-IR>)[`IR`]], [type], [Algorithms], [Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020).],
   [#link(<api-MAP>)[`MAP`]], [type], [Algorithms], [Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019).],
+  [#link(<api-FixedDamping>)[`FixedDamping`]], [type], [Algorithms], [Damping `ε_g` of each group set once and for all to the 5 % quantile of `|L_g u_g|` at the initial solution (default, rule used throughout the papers).],
+  [#link(<api-AdaptiveDamping>)[`AdaptiveDamping`]], [type], [Algorithms], [Damping `ε_g` of each group computed again at each IR iteration, as the 5 % quantile of `|L_g u_g|` at the current iterate, with a lower bound `floor * maximum(|L_g u_g|)`, independent of the units.],
+  [#link(<api-EmpiricalBayes>)[`EmpiricalBayes`]], [type], [Algorithms], [Empirical Bayes estimation of the #link(<api-Bayesian>)[`Bayesian`] formulation (type-II maximum likelihood, or evidence maximization): the noise and signal precisions maximize the marginal likelihood `p(y | τn, τs)`, in which the unknown `u` is integrated out, and `sol.u` is the posterior mean given these precisions.],
   [#link(<api-Gibbs>)[`Gibbs`]], [type], [Algorithms], [Full Bayesian inference of the hierarchical model of #link(<api-Bayesian>)[`Bayesian`] (Aucejo & De Smet, MSSP 2018).],
   [#link(<api-ModeApproximation>)[`ModeApproximation`]], [type], [Algorithms], [Draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler as in Aucejo & De Smet (MSSP 2018, Eqs. (34)–(36)), default: Gaussian approximation of its full conditional at its mode, computed by the IR algorithm, with the precision `τn (Hᴴ H + Lᴴ D L)` of the last IR solve.],
   [#link(<api-ScaleMixture>)[`ScaleMixture`]], [type], [Algorithms], [Exact draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler, by data augmentation.],
@@ -1419,10 +1422,18 @@ Resolution algorithms, passed as third argument of `solve`.
 
 ```julia
 #| eval: false
-IR()
+IR(; damping = FixedDamping())
 ```
 
 Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020). Algorithm of the additive and multiplicative formulations.
+
+*Inputs*
+
+- `damping` - `DampingRule`: damping parameter of the weights, #link(<api-FixedDamping>)[`FixedDamping`] (default) or #link(<api-AdaptiveDamping>)[`AdaptiveDamping`]
+
+*Outputs*
+
+- `alg` - `IR`: algorithm, to be passed to #link(<api-solve>)[`solve`]
 
 *Example*
 
@@ -1431,6 +1442,7 @@ Iteratively Reweighted algorithm derived from the direct application of the firs
 # same as solve(prob, Multiplicative(Lq(1.0)))
 sol = solve(prob, Multiplicative(Lq(1.0)), IR())
 sol.iterations, sol.converged
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = AdaptiveDamping()))
 ```
 
 *References*
@@ -1449,10 +1461,18 @@ sol.iterations, sol.converged
 
 ```julia
 #| eval: false
-MAP()
+MAP(; damping = FixedDamping())
 ```
 
 Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for #link(<api-Bayesian>)[`Bayesian`] with `Lq` priors.
+
+*Inputs*
+
+- `damping` - `DampingRule`: damping parameter of the weights of the `u`-step (IR algorithm), #link(<api-FixedDamping>)[`FixedDamping`] (default) or #link(<api-AdaptiveDamping>)[`AdaptiveDamping`]
+
+*Outputs*
+
+- `alg` - `MAP`: algorithm, to be passed to #link(<api-solve>)[`solve`]
 
 *Example*
 
@@ -1465,6 +1485,111 @@ sol = solve(prob, Bayesian(Lq(1.0)), MAP())
 *References*
 
 - M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 126:98–115, 2019. #link("https://doi.org/10.1016/j.ymssp.2019.02.021")[doi:10.1016/j.ymssp.2019.02.021]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `FixedDamping` <api-FixedDamping>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+FixedDamping()
+```
+
+Damping `ε_g` of each group set once and for all to the 5 % quantile of `|L_g u_g|` at the initial solution (default, rule used throughout the papers). For `q < 2`, the result depends on the initial solution through `ε_g`.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = FixedDamping())) # same as IR()
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. _Mechanical Systems and Signal Processing_, 140:106887, 2020. #link("https://doi.org/10.1016/j.ymssp.2020.106887")[doi:10.1016/j.ymssp.2020.106887]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `AdaptiveDamping` <api-AdaptiveDamping>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+AdaptiveDamping(; floor = 1e-8)
+```
+
+Damping `ε_g` of each group computed again at each IR iteration, as the 5 % quantile of `|L_g u_g|` at the current iterate, with a lower bound `floor * maximum(|L_g u_g|)`, independent of the units.
+
+The damping no longer refers to the initial solution, which reduces its influence, but does not remove the local minima of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations). When more than 5 % of the components vanish, `ε_g` decreases down to its lower bound: the solution is sparser and the weights span more orders of magnitude than with #link(<api-FixedDamping>)[`FixedDamping`], and the convergence can be slower, for `q = 1` in particular.
+
+*Inputs*
+
+- `floor` - `Real`: lower bound of `ε_g`, relative to the largest component of `|L_g u_g|` (`0 < floor < 1`)
+
+*Outputs*
+
+- `rule` - `AdaptiveDamping`: damping rule, to be passed to #link(<api-IR>)[`IR`] or #link(<api-MAP>)[`MAP`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(0.5)), IR(damping = AdaptiveDamping()))
+sol = solve(prob, Bayesian(Lq(0.5); q = Fixed()), MAP(damping = AdaptiveDamping(floor = 1e-6)))
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `EmpiricalBayes` <api-EmpiricalBayes>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+EmpiricalBayes()
+```
+
+Empirical Bayes estimation of the #link(<api-Bayesian>)[`Bayesian`] formulation (type-II maximum likelihood, or evidence maximization): the noise and signal precisions maximize the marginal likelihood `p(y | τn, τs)`, in which the unknown `u` is integrated out, and `sol.u` is the posterior mean given these precisions. The joint maximization of #link(<api-MAP>)[`MAP`] ignores the uncertainty of `u` and has a degenerate mode `u ≈ 0`; accounting for it removes this mode and the influence of the starting point for the convex priors. Main use: a starting point of #link(<api-MAP>)[`MAP`], whose estimate of a sparse source is more accurate.
+
+The shapes must be fixed (`q = Fixed()`). For `q = 2` and for an #link(<api-ARD>)[`ARD`] prior (Tipping, 2001), the marginal likelihood is exact. For `q < 2`, it is replaced by a lower bound, each prior being bounded by a Gaussian function: the IR weights are then `(E|vᵢ|²)^((q-2)/2)`, `E|vᵢ|²` being the posterior second moment of the component `vᵢ` of `L u`, without damping. For a rectangular smoothing operator, whose rows must be independent, the bound concerns `L u` and the prior is uniform in the null space of `L`. An operator with dependent rows is only accepted for `q = 2`.
+
+Algorithm: for `Lq` priors, EM steps alternated with majorization–minimization (MM) steps on the scales of the groups, which accelerate the convergence for a group without source or a bad starting point; MM for an `ARD` prior, for which EM needs thousands of iterations. Both steps decrease the criterion. Each iteration computes the posterior variances, a cost comparable to that of the factorization.
+
+Besides `τn`, `τs` and `q`, `sol.hyper` contains:
+
+- `evidence`: criterion `J = -2 log p(y | τn, τs)` for real data, `-log p(y | τn, τs)` for complex data, without the constant `N log 2π` or `N log π` and for the data whitened by `R`; an upper bound of it for `q < 2`. The lower, the better
+- `evidence_null`: same criterion for the model without source, `N + N log(‖y‖²/N)` if `τn` is estimated, `τn ‖y‖² - N log τn` if it is fixed; `NaN` if `L` has a null space (improper prior, criteria not comparable). `solve` displays a warning when it is not greater than `evidence`
+
+`evidence` must not be used to compare values of `q`, the gap of the bound being different.
+
+*Example*
+
+```julia
+#| eval: false
+f = Bayesian(Lq(0.5); q = Fixed())
+sol = solve(prob, f, EmpiricalBayes())
+sol.hyper.evidence < sol.hyper.evidence_null      # are the data better explained with a source?
+sol = solve(prob, f, MAP(); init = sol)           # joint MAP, started from the empirical Bayes estimate
+sol = solve(prob, Bayesian(ARD()), EmpiricalBayes()) # relevance vector machine of Tipping
+```
+
+*References*
+
+- D. J. C. MacKay. Bayesian interpolation. _Neural Computation_, 4(3):415–447, 1992. #link("https://doi.org/10.1162/neco.1992.4.3.415")[doi:10.1162/neco.1992.4.3.415]
+- M. E. Tipping. Sparse Bayesian learning and the relevance vector machine. _Journal of Machine Learning Research_, 1:211–244, 2001.
+- D. P. Wipf, B. D. Rao, S. Nagarajan. Latent variable Bayesian models for promoting sparsity. _IEEE Transactions on Information Theory_, 57(9):6236–6255, 2011. #link("https://doi.org/10.1109/TIT.2011.2162174")[doi:10.1109/TIT.2011.2162174]
 
 ]
 
@@ -1624,12 +1749,12 @@ Single-frequency and space–time problems are always solved as a whole.
 
 - `prob` - `InverseProblem`: inverse problem
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
-- `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and `Multiplicative`, `MAP()` for `Bayesian`); optional, see `default_algorithm` (`Bayesian(ARD())` uses the element-wise algorithm)
+- `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and `Multiplicative`, `MAP()` for `Bayesian`, which also accepts `EmpiricalBayes()` and `Gibbs()`); optional, see `default_algorithm` (`Bayesian(ARD())` uses the element-wise algorithm)
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = τs_g / τn`
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
-- `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
-- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other `ParameterChoice` except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
+- `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior, 1000 for #link(<api-EmpiricalBayes>)[`EmpiricalBayes`], 5000 with an `ARD` prior); a warning is displayed when the algorithm stops before convergence
+- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP`, `EmpiricalBayes` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other `ParameterChoice` except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
 - `trace` - `Bool`: record the residual, the penalties and the parameters at each iteration (`sol.trace`, see #link(<api-SolverTrace>)[`SolverTrace`] and #link(<api-convergenceplot>)[`convergenceplot`]); not used by `Gibbs`, whose chains are in `sol.posterior`
 
 *Outputs*
@@ -1707,7 +1832,7 @@ Weights of the last iteration of an algorithm (field `weights` of the #link(<api
 
 *Fields*
 
-- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem): `|v|^(q-2)` for real data and `(q/2)|v|^(q-2)` for complex data for an `Lq` term, up to the damping near zero; ones for an `ARD` prior, whose parameters are element-wise
+- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem): `|v|^(q-2)` for real data and `(q/2)|v|^(q-2)` for complex data for an `Lq` term, up to the damping near zero (posterior second moment `E|v|²` in place of `|v|²` for `EmpiricalBayes`); ones for an `ARD` prior, whose parameters are element-wise
 - `λ` - `Vector{Float64}` or `Matrix{Float64}`: regularization parameters `sol.λ = τs/τn`, one per group (repeated if the parameter is common to all of them) or element-wise for an `ARD` prior
 
 The property `D` is the matrix `D = λ W`, computed at each access.

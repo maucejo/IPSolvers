@@ -8,27 +8,92 @@ Resolution algorithm, passed as third argument of [`solve`](@ref).
 abstract type Algorithm end
 
 """
-    IR()
+    DampingRule
+
+Choice of the damping parameter `ε` of the IR weights `max(ε, |v|)^(q-2)`, which avoids infinite weights for `q < 2`: [`FixedDamping`](@ref) (default) or [`AdaptiveDamping`](@ref). Keyword `damping` of [`IR`](@ref) and [`MAP`](@ref).
+"""
+abstract type DampingRule end
+
+"""
+    FixedDamping()
+
+Damping `ε_g` of each group set once and for all to the 5 % quantile of `|L_g u_g|` at the initial solution (default, rule used throughout the papers). For `q < 2`, the result depends on the initial solution through `ε_g`.
+
+**Example**
+```julia
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = FixedDamping())) # same as IR()
+```
+
+**References**
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. *Mechanical Systems and Signal Processing*, 140:106887, 2020. [doi:10.1016/j.ymssp.2020.106887](https://doi.org/10.1016/j.ymssp.2020.106887)
+"""
+struct FixedDamping <: DampingRule end
+
+"""
+    AdaptiveDamping(; floor = 1e-8)
+
+Damping `ε_g` of each group computed again at each IR iteration, as the 5 % quantile of `|L_g u_g|` at the current iterate, with a lower bound `floor * maximum(|L_g u_g|)`, independent of the units.
+
+The damping no longer refers to the initial solution, which reduces its influence, but does not remove the local minima of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations). When more than 5 % of the components vanish, `ε_g` decreases down to its lower bound: the solution is sparser and the weights span more orders of magnitude than with [`FixedDamping`](@ref), and the convergence can be slower, for `q = 1` in particular.
+
+**Inputs**
+- `floor` - `Real`: lower bound of `ε_g`, relative to the largest component of `|L_g u_g|` (`0 < floor < 1`)
+
+**Outputs**
+- `rule` - `AdaptiveDamping`: damping rule, to be passed to [`IR`](@ref) or [`MAP`](@ref)
+
+**Example**
+```julia
+sol = solve(prob, Multiplicative(Lq(0.5)), IR(damping = AdaptiveDamping()))
+sol = solve(prob, Bayesian(Lq(0.5); q = Fixed()), MAP(damping = AdaptiveDamping(floor = 1e-6)))
+```
+"""
+struct AdaptiveDamping <: DampingRule
+    floor::Float64
+    function AdaptiveDamping(; floor::Real = 1e-8)
+        0 < floor < 1 || throw(ArgumentError("the floor of the damping is relative to the largest component: it must be in ]0, 1[, got $floor"))
+        return new(floor)
+    end
+end
+
+"""
+    IR(; damping = FixedDamping())
 
 Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020). Algorithm of the additive and multiplicative formulations.
+
+**Inputs**
+- `damping` - `DampingRule`: damping parameter of the weights, [`FixedDamping`](@ref) (default) or [`AdaptiveDamping`](@ref)
+
+**Outputs**
+- `alg` - `IR`: algorithm, to be passed to [`solve`](@ref)
 
 **Example**
 ```julia
 # same as solve(prob, Multiplicative(Lq(1.0)))
 sol = solve(prob, Multiplicative(Lq(1.0)), IR())
 sol.iterations, sol.converged
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = AdaptiveDamping()))
 ```
 
 **References**
 - M. Aucejo, O. De Smet. Multi-parameter multiplicative regularization: an application to force reconstruction problems. *Journal of Sound and Vibration*, 469:115135, 2020. [doi:10.1016/j.jsv.2019.115135](https://doi.org/10.1016/j.jsv.2019.115135)
 - M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. *Mechanical Systems and Signal Processing*, 140:106887, 2020. [doi:10.1016/j.ymssp.2020.106887](https://doi.org/10.1016/j.ymssp.2020.106887)
 """
-struct IR <: Algorithm end
+struct IR{D<:DampingRule} <: Algorithm
+    damping::D
+end
+IR(; damping::DampingRule = FixedDamping()) = IR(damping)
 
 """
-    MAP()
+    MAP(; damping = FixedDamping())
 
 Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for [`Bayesian`](@ref) with `Lq` priors.
+
+**Inputs**
+- `damping` - `DampingRule`: damping parameter of the weights of the `u`-step (IR algorithm), [`FixedDamping`](@ref) (default) or [`AdaptiveDamping`](@ref)
+
+**Outputs**
+- `alg` - `MAP`: algorithm, to be passed to [`solve`](@ref)
 
 **Example**
 ```julia
@@ -39,7 +104,41 @@ sol = solve(prob, Bayesian(Lq(1.0)), MAP())
 **References**
 - M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 126:98–115, 2019. [doi:10.1016/j.ymssp.2019.02.021](https://doi.org/10.1016/j.ymssp.2019.02.021)
 """
-struct MAP <: Algorithm end
+struct MAP{D<:DampingRule} <: Algorithm
+    damping::D
+end
+MAP(; damping::DampingRule = FixedDamping()) = MAP(damping)
+
+"""
+    EmpiricalBayes()
+
+Empirical Bayes estimation of the [`Bayesian`](@ref) formulation (type-II maximum likelihood, or evidence maximization): the noise and signal precisions maximize the marginal likelihood `p(y | τn, τs)`, in which the unknown `u` is integrated out, and `sol.u` is the posterior mean given these precisions. The joint maximization of [`MAP`](@ref) ignores the uncertainty of `u` and has a degenerate mode `u ≈ 0`; accounting for it removes this mode and the influence of the starting point for the convex priors. Main use: a starting point of [`MAP`](@ref), whose estimate of a sparse source is more accurate.
+
+The shapes must be fixed (`q = Fixed()`). For `q = 2` and for an [`ARD`](@ref) prior (Tipping, 2001), the marginal likelihood is exact. For `q < 2`, it is replaced by a lower bound, each prior being bounded by a Gaussian function: the IR weights are then `(E|vᵢ|²)^((q-2)/2)`, `E|vᵢ|²` being the posterior second moment of the component `vᵢ` of `L u`, without damping. For a rectangular smoothing operator, whose rows must be independent, the bound concerns `L u` and the prior is uniform in the null space of `L`. An operator with dependent rows is only accepted for `q = 2`.
+
+Algorithm: for `Lq` priors, EM steps alternated with majorization–minimization (MM) steps on the scales of the groups, which accelerate the convergence for a group without source or a bad starting point; MM for an `ARD` prior, for which EM needs thousands of iterations. Both steps decrease the criterion. Each iteration computes the posterior variances, a cost comparable to that of the factorization.
+
+Besides `τn`, `τs` and `q`, `sol.hyper` contains:
+- `evidence`: criterion `J = -2 log p(y | τn, τs)` for real data, `-log p(y | τn, τs)` for complex data, without the constant `N log 2π` or `N log π` and for the data whitened by `R`; an upper bound of it for `q < 2`. The lower, the better
+- `evidence_null`: same criterion for the model without source, `N + N log(‖y‖²/N)` if `τn` is estimated, `τn ‖y‖² - N log τn` if it is fixed; `NaN` if `L` has a null space (improper prior, criteria not comparable). `solve` displays a warning when it is not greater than `evidence`
+
+`evidence` must not be used to compare values of `q`, the gap of the bound being different.
+
+**Example**
+```julia
+f = Bayesian(Lq(0.5); q = Fixed())
+sol = solve(prob, f, EmpiricalBayes())
+sol.hyper.evidence < sol.hyper.evidence_null      # are the data better explained with a source?
+sol = solve(prob, f, MAP(); init = sol)           # joint MAP, started from the empirical Bayes estimate
+sol = solve(prob, Bayesian(ARD()), EmpiricalBayes()) # relevance vector machine of Tipping
+```
+
+**References**
+- D. J. C. MacKay. Bayesian interpolation. *Neural Computation*, 4(3):415–447, 1992. [doi:10.1162/neco.1992.4.3.415](https://doi.org/10.1162/neco.1992.4.3.415)
+- M. E. Tipping. Sparse Bayesian learning and the relevance vector machine. *Journal of Machine Learning Research*, 1:211–244, 2001.
+- D. P. Wipf, B. D. Rao, S. Nagarajan. Latent variable Bayesian models for promoting sparsity. *IEEE Transactions on Information Theory*, 57(9):6236–6255, 2011. [doi:10.1109/TIT.2011.2162174](https://doi.org/10.1109/TIT.2011.2162174)
+"""
+struct EmpiricalBayes <: Algorithm end
 
 """
     USampler

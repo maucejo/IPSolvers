@@ -70,6 +70,52 @@ end
 
 dampings(R::Regularization, V) = [damping(view(V, rows, :)) for rows in R.rows]
 
+"""
+Damping parameters of the groups updated at each iteration ([`AdaptiveDamping`](@ref)).
+
+**Fields**
+- `ε` - `Vector{<:Real}`: current damping parameter of each group
+- `floor` - `Float64`: lower bound of `ε_g / max|L_g u_g|`
+- `a` - `Vector{<:Real}`: buffer of `|L_g u_g|` (size of the largest group)
+"""
+struct UpdatedDamping{T<:Real}
+    ε::Vector{T}
+    floor::Float64
+    a::Vector{T}
+end
+
+"""
+    damping_parameters(rule, R, V)
+
+Damping parameters of the groups at the initial solution, in the form used by [`reweighting`](@ref) (dispatch on the rule).
+
+**Inputs**
+- `rule` - `FixedDamping` or `AdaptiveDamping`: damping rule
+- `R` - `Regularization`: assembled regularization
+- `V` - `AbstractMatrix`: argument `L U` of the regularization at the initial solution
+
+**Outputs**
+- `ε` - `Vector{<:Real}` (constant) or `UpdatedDamping` (updated at each iteration)
+"""
+damping_parameters(::FixedDamping, R::Regularization, V) = dampings(R, V)
+function damping_parameters(rule::AdaptiveDamping, R::Regularization, V)
+    T = real(eltype(V))
+    return UpdatedDamping{T}(dampings(R, V), rule.floor, Vector{T}(undef, maximum(length, R.rows) * size(V, 2)))
+end
+
+# Damping of the current iteration, V = L U: constant, or computed again for each group with the same quantile as `damping`. A group equal to zero keeps its previous damping.
+current_damping!(ε::AbstractVector, R::Regularization, V) = ε
+function current_damping!(d::UpdatedDamping, R::Regularization, V)
+    for (g, rows) in enumerate(R.rows)
+        v = view(V, rows, :)
+        a = view(d.a, 1:length(v))
+        a .= abs.(vec(v))
+        amax = maximum(a)
+        amax > 0 && (d.ε[g] = max(quantile!(a, 0.05), d.floor * amax))
+    end
+    return d.ε
+end
+
 # Weights -------------------------------------------------------------------------------
 #
 # `reweight!(W, term, V, ε)` fills W (same size as V = L_g U_g) with the weights given by the first-order optimality condition, ∂(s R)/∂v̄ = W ⊙ v, and returns s R(V). The scale s depends on the field of the data (2/q real, 1 complex, see `penalty_scale` in `bayes.jl`): W = |v|^(q-2) for real data, (q/2)|v|^(q-2) for complex data.

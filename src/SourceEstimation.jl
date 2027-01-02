@@ -19,7 +19,7 @@ sol.u                                               # reconstructed field
 * Regularization terms (priors): [`Lq`](@ref), [`Lpq`](@ref), [`ARD`](@ref), [`Groups`](@ref)
 * Formulations:     [`Additive`](@ref), [`Multiplicative`](@ref), [`Bayesian`](@ref)
 * Parameter choice: [`LCurve`](@ref), [`GCV`](@ref), [`BayesEstimator`](@ref), [`UCurve`](@ref), [`Reginska`](@ref), [`BayesianLCurve`](@ref), [`Discrepancy`](@ref), [`UPRE`](@ref), [`SCurve`](@ref), [`Heuristic`](@ref)
-* Algorithms:       [`IR`](@ref), [`MAP`](@ref), [`Gibbs`](@ref) (full Bayesian inference)
+* Algorithms:       [`IR`](@ref), [`MAP`](@ref), [`EmpiricalBayes`](@ref) (marginal likelihood), [`Gibbs`](@ref) (full Bayesian inference)
 * Result:           [`InverseSolution`](@ref)
 * Ill-posedness:    [`ill_posedness`](@ref) (discrete Picard condition, conditioning)
 * Analysis:         [`parameter_analysis`](@ref) (choice of the parameter), [`filter_analysis`](@ref) (filter factors)
@@ -31,7 +31,7 @@ module SourceEstimation
 using LinearAlgebra
 using Random: Random, AbstractRNG
 using SparseArrays: SparseArrays, AbstractSparseMatrix, SparseMatrixCSC, sparse, spdiagm, blockdiag, findnz, rowvals, nonzeros, nzrange
-using Statistics: quantile, median, mean
+using Statistics: quantile, quantile!, median, mean
 using SpecialFunctions: loggamma, digamma, erfinv, besselkx
 
 # Types ------------------------------------------------------------------------------------
@@ -50,7 +50,7 @@ include("types/formulations.jl") # additive, multiplicative, Bayesian formulatio
 export Additive, Multiplicative, Bayesian, Estimated, Fixed
 
 include("types/algorithms.jl")   # resolution algorithms
-export IR, MAP, Gibbs, ModeApproximation, ScaleMixture
+export IR, MAP, FixedDamping, AdaptiveDamping, EmpiricalBayes, Gibbs, ModeApproximation, ScaleMixture
 
 include("types/solution.jl")     # result type
 export InverseSolution
@@ -77,6 +77,7 @@ include("utils/data.jl")     # data preparation: convolution matrix, noise varia
 export convolution_matrix, noise_variance
 
 include("utils/posterior.jl")  # posterior precision, perturbation–optimization, block solves
+include("utils/moments.jl")    # posterior moments of L u, log-determinants (marginal likelihood)
 include("utils/uncertainty.jl") # posterior samples and credible intervals
 include("utils/mcmc.jl")        # Gamma draws, constrained HMC, chain diagnostics, MCMC posterior
 export posterior_std, posterior_covariance, posterior_samples, credible_interval
@@ -103,6 +104,7 @@ include("solvers/ir.jl") # IR algorithm: additive and multiplicative formulation
 
 include("solvers/map.jl") # MAP: hierarchical Bayesian formulation
 include("solvers/elementwise.jl") # element-wise Bayesian (RVR)
+include("solvers/empirical_bayes.jl") # marginal likelihood (EM, MM)
 include("solvers/gibbs.jl")       # full Bayesian inference: hybrid Gibbs sampler
 include("solvers/strategy.jl")    # resolution strategy: joint / frequency by frequency
 export solve

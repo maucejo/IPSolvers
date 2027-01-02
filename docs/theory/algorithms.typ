@@ -38,7 +38,7 @@ At iteration $k + 1$, with $bold(v) = bold(L u)^((k))$:
 
   With a single parameter ($lambda_g = lambda$ for all $g$), $bold(D) = lambda bold(W)$.
 
-The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^((k)))_1 slash norm(bold(u)^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default, 200 for the relevance vector regression). In the latter case, `sol.converged` is false and `solve` displays a warning, which gives the number of frequencies concerned for a frequency-by-frequency resolution. The initial solution is a Tikhonov solution whose parameter is given by `init`. By default, it is chosen by `Heuristic()` for the multiplicative formulations and equal to the parameter of the formulation (or selected by its choice rule) for the additive one.
+The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^((k)))_1 slash norm(bold(u)^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default, 200 for the relevance vector regression, 1000 for `EmpiricalBayes()` and 5000 with an `ARD` prior). In the latter case, `sol.converged` is false and `solve` displays a warning, which gives the number of frequencies concerned for a frequency-by-frequency resolution. The initial solution is a Tikhonov solution whose parameter is given by `init`. By default, it is chosen by `Heuristic()` for the multiplicative formulations and equal to the parameter of the formulation (or selected by its choice rule) for the additive one.
 
 == Weights from the optimality condition
 
@@ -49,7 +49,28 @@ $ ell_(p q): W_(i j) = a space.hair max(epsilon^p, S_i)^(q slash p - 1) dot.c ma
 
 where $a = s q slash 2$, i.e. $a = 1$ for real data and $a = q slash 2$ for complex data. For the mixed norm, the inner exponent $p$ cancels out of this prefactor (see the #link("regularization.html#penalty-scale")[derivation]). The difference between the two fields is thus entirely contained in the weights: $lambda = tau_s slash tau_n$ in both cases, and the precision of the equivalent Gaussian prior of $v_i$ is $tau_n lambda W_i = tau_s W_i$.
 
-The damping $epsilon$ avoids divisions by zero for $q < 2$; it is set once and for all to the 5 % quantile of $abs(bold(L u)^((0)))$, per group. For quadratic terms, $bold(W) = bold(I)$: with the additive formulation, the initial solution is the final one and a single linear solve is performed.
+The damping $epsilon$ avoids divisions by zero for $q < 2$ (see #link(<damping>)[below]). For quadratic terms, $bold(W) = bold(I)$: with the additive formulation, the initial solution is the final one and a single linear solve is performed.
+
+== Damping of the weights <damping>
+
+With the default rule, `FixedDamping()`, $epsilon$ is set once and for all to the 5 % quantile of $abs(bold(L u)^((0)))$, per group. The IR algorithm then solves the problem whose penalty is quadratic below $epsilon$, and the solution depends on the initial one through $epsilon$, even for a convex problem.
+
+The other rule, `AdaptiveDamping()`, applies the same formula at each iteration:
+
+$ epsilon_g^((k)) = max(Q_(5 %)(abs(bold(L)_g bold(u)_g^((k)))), space.thin eta space.hair max_i abs(bold(L)_g bold(u)_g^((k)))_i), $
+
+where $Q_(5 %)$ is the 5 % quantile and $eta$ a small relative floor (`floor`, $10^(-8)$ by default), which does not depend on the units. It is selected by the keyword `damping` of `IR` and `MAP`:
+
+```julia
+#| eval: false
+solve(prob, Multiplicative(Lq(0.5)), IR(damping = AdaptiveDamping()))
+solve(prob, Bayesian(Lq(1.0)), MAP(damping = AdaptiveDamping()))
+```
+
+As soon as 5 % of the components vanish, $epsilon_g$ falls to its floor and the undamped criterion is solved in practice. The solution is sparser and no longer depends on the initial one through $epsilon$, but two limits remain:
+
+- for $q < 1$ and for the multiplicative and Bayesian formulations, the criterion has several local minima, and the one reached still depends on the starting point;
+- for $q = 1$, the components to be cancelled decrease slowly: with `tol = 1e-8`, `IR` usually reaches the default `maxiter = 100` before convergence. Increase `maxiter` or `tol`.
 
 = Resolution strategies
 

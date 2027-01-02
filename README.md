@@ -66,6 +66,7 @@ The package provides the following features:
 - **Algorithms**
     - Iteratively reweighted (IR) algorithm
     - Maximum a posteriori (MAP) estimation
+    - Empirical Bayes: maximization of the marginal likelihood
     - Element-wise Bayesian algorithm (Sparse Bayesian Learning, Relevance Vector Regression)
     - Full Bayesian inference: hybrid Gibbs sampler (MSSP 2018), with Hamiltonian Monte Carlo for the prior shapes; sources drawn from the Gaussian approximation of their full conditional (as in the paper) or exactly through a Gaussian scale mixture (`u_step = ScaleMixture()`); several chains run in parallel and checked by R̂
 

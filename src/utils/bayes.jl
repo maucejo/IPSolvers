@@ -119,7 +119,7 @@ function optimal_shape(F::Field, v, τ, (lb, ub); npoints = 200)
 end
 
 """
-    signal_precision(F, v, q)
+    signal_precision(F, v, q, M = length(v))
 
 Mode, with respect to `log τs`, of the full conditional `Gamma(a + k M / q, b + φ Σ|vᵢ|^q)` of the precision of a group.
 
@@ -127,13 +127,14 @@ Mode, with respect to `log τs`, of the full conditional `Gamma(a + k M / q, b +
 - `F` - `Field`: `RealField()` or `ComplexField()`
 - `v` - `AbstractArray`: components `L_g u_g` of the group
 - `q` - `Real`: shape parameter of the group
+- `M` - `Integer`: number of independent components of the group
 
 **Outputs**
 - `τs` - `Real`: signal precision `(a + k M / q) / (b + φ Σ|vᵢ|^q)` (`k = 1, φ = 1/q`
   real, `k = 2, φ = 1` complex)
 """
-signal_precision(F::Field, v, q) =
-    (HYPER_A + prior_dimension(F) * length(v) / q) /
+signal_precision(F::Field, v, q, M = length(v)) =
+    (HYPER_A + prior_dimension(F) * M / q) /
     (HYPER_B + prior_factor(F, q) * sum(x -> abs(x)^q, v))
 
 """

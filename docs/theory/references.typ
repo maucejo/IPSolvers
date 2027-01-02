@@ -31,6 +31,7 @@ The methods implemented in SourceEstimation.jl have been developed and published
   [S-curve], [`SCurve`], [@Kolehmainen2012 @Hamalainen2013],
   [$lambda_"max"$ initialization], [`LambdaMax`], [@Kim2007],
   [Relevance vector regression], [`Bayesian(ARD())`], [@Tipping2001],
+  [Marginal likelihood (empirical Bayes)], [`EmpiricalBayes`], [@MacKay1992 @Tipping2001 @Wipf2011],
   [Perturbation–optimization sampling], [`posterior_samples`], [@Orieux2012 @Papandreou2010],
   [Trueness, precision and accuracy], [`relative_error`, `precision_metric`, `accuracy_metric`], [@ISO5725 @VIM2012],
 )

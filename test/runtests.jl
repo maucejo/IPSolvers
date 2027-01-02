@@ -4,8 +4,8 @@
 #   Pkg.test(test_args = ["gibbs", "sparse"])    # only the files whose name contains one of the arguments
 include("setup.jl")
 
-const TEST_FILES = ["problem", "regularization", "linsolve", "parameter_choice", "analysis", "sparse", "scaling", "additive_multiplicative",
-                    "noise", "bayesian", "posterior", "strategy", "gibbs", "indicators", "quality",
+const TEST_FILES = ["problem", "regularization", "linsolve", "parameter_choice", "analysis", "sparse", "scaling", "additive_multiplicative", "damping",
+                    "noise", "bayesian", "empirical_bayes", "posterior", "strategy", "gibbs", "indicators", "quality",
                     "extensions"]    # last: loads Makie, whose absence is tested first
 
 selected = isempty(ARGS) ? TEST_FILES : filter(f -> any(a -> occursin(a, f), ARGS), TEST_FILES)
