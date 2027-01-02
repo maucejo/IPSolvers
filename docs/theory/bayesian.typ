@@ -9,7 +9,7 @@
 
 #title()
 
-The Bayesian framework gives a probabilistic reading of regularization: the regularization term is the negative logarithm of a *prior* distribution on the sources, and the regularized solution is the *maximum a posteriori* (MAP) estimate. Going one step further, the hyperparameters — noise level, prior precision, prior shape — can be treated as random variables and estimated from the data @Aucejo2016 @Aucejo2018c @Aucejo2019a.
+The Bayesian framework gives a probabilistic reading of regularization: the regularization term is the negative logarithm of a *prior* distribution on the sources, and the regularized solution is the *maximum a posteriori* (MAP) estimate. Going one step further, the hyperparameters (noise level, prior precision, prior shape) can be treated as random variables and estimated from the data @Aucejo2016 @Aucejo2018c @Aucejo2019a.
 
 = Hierarchical model
 
@@ -154,7 +154,7 @@ With `R` the exact noise covariance, $tau_n = 1$; when only the relative varianc
 
 `MAP()` maximizes the joint posterior of $bold(u)$ and of the precisions. The updates of the precisions treat the current $bold(u)$ as if it were exactly known, which is the origin of the degenerate mode described #link(<starting-point>)[above]. The algorithm `EmpiricalBayes()` removes $bold(u)$ from the problem before estimating the precisions: it maximizes the *marginal likelihood* of the data, or evidence @MacKay1992,
 
-$ p(bold(y) | tau_n, bold(tau_s)) = integral p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau_s)) dif bold(u), $ <eq-evidence>
+$ p(bold(y) | tau_n, bold(tau_s)) = integral_bold(u) p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau_s)) dif bold(u), $ <eq-evidence>
 
 multiplied by the #link(<hyperpriors>)[hyperpriors] of the precisions, then returns the posterior mean of $bold(u)$ given these precisions. The shapes must be fixed:
 
@@ -162,18 +162,18 @@ multiplied by the #link(<hyperpriors>)[hyperpriors] of the precisions, then retu
 #| eval: false
 f = Bayesian(Lq(0.5); q = Fixed())
 sol = solve(prob, f, EmpiricalBayes())
-sol = solve(prob, f, MAP(); init = sol)     # joint MAP, started from this solution
+sol = solve(prob, f, MAP(); init = sol) # joint MAP, started from this solution
 ```
 
 Its main use is the second line: a starting point of `MAP()` that does not depend on an initial regularization parameter. Used alone, it is less accurate for sparse sources, since a posterior mean is less sparse than a mode.
 
 == Gaussian priors
 
-For $q_g = 2$, $bold(y)$ is a linear combination of Gaussian vectors, hence Gaussian, with zero mean and covariance
+For $q_g = 2$, $bold(y)$ is a linear combination of Gaussian vectors, hence Gaussian, with zero mean and covariance:
 
 $ bold(Sigma)_y = 1 / tau_n (bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)), quad bold(D) = "diag"(tau_(s,g) slash tau_n). $
 
-Without the constant $N log 2 pi$ (real data, $-2 log p$) or $N log pi$ (complex data, $-log p$), the criterion to be minimized is the same in both cases:
+Maximizing the marginal likelihood @eq-evidence amounts to minimizing $-2 log p(bold(y) | tau_n, bold(tau_s))$ for real data, or $-log p(bold(y) | tau_n, bold(tau_s))$ for complex data. Without their constant terms, $N log 2 pi$ and $N log pi$ respectively, both lead to the same criterion:
 
 $ J = log abs(bold(Sigma)_y) + bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y)
 = -N log tau_n + log abs(bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)) + tau_n bold(y)^sf(H) (bold(y) - bold(H) hat(bold(u))), $ <eq-J>

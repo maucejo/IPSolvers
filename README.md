@@ -1,5 +1,6 @@
 # SourceEstimation.jl
 
+[![CI](https://github.com/maucejo/SourceEstimation.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/maucejo/SourceEstimation.jl/actions/workflows/CI.yml)
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/SourceEstimation.jl/)
 [![Generic badge](https://img.shields.io/badge/Version-0.6.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](LICENSE)
