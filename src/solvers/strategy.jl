@@ -69,12 +69,12 @@ Single-frequency and space–time problems are always solved as a whole.
 - `prob` - `InverseProblem`: inverse problem
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
 - `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and
-  `Multiplicative`, `MAP()` for `Bayesian`); optional, see [`default_algorithm`](@ref) (`Bayesian(ARD())` uses the element-wise algorithm)
+  `Multiplicative`, `MAP()` for `Bayesian`, which also accepts `EmpiricalBayes()` and `Gibbs()`); optional, see [`default_algorithm`](@ref) (`Bayesian(ARD())` uses the element-wise algorithm)
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = τs_g / τn`
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
-- `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
-- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other [`ParameterChoice`](@ref) except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). [`Gibbs`](@ref) starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
+- `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior, 1000 for [`EmpiricalBayes`](@ref), 5000 with an `ARD` prior); a warning is displayed when the algorithm stops before convergence
+- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP`, `EmpiricalBayes` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other [`ParameterChoice`](@ref) except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). [`Gibbs`](@ref) starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
 - `trace` - `Bool`: record the residual, the penalties and the parameters at each iteration (`sol.trace`, see [`SolverTrace`](@ref) and [`convergenceplot`](@ref)); not used by `Gibbs`, whose chains are in `sol.posterior`
 
 **Outputs**
@@ -98,12 +98,13 @@ function solve(prob::InverseProblem, f::Formulation, alg::Algorithm; kwargs...)
     supports(f, alg) || throw(ArgumentError(unsupported_message(f, alg)))
     s = strategy(prob, f)
     check_data(s, f, prob.y)
+    check_formulation(alg, prob, f)
     check_request(alg, get(kwargs, :precision, false))
     R = get(kwargs, :R, nothing)
     check_rule(f, R)
     check_init_rule(get(kwargs, :init, nothing), R)
     sol = solve_strategy(s, prob, f, alg; check_trace(alg, resolve_init(alg, s, prob, values(kwargs)))...)
-    return warn_convergence(warn_rule(sol, f), f, alg)
+    return warn_evidence(warn_convergence(warn_rule(sol, f), f, alg), f, alg)
 end
 
 # Checks of the arguments, once per call (before the threaded loop over the samples) -------------------
@@ -113,12 +114,13 @@ supports(::Formulation, ::Algorithm) = false
 supports(::Union{Additive,Multiplicative}, ::IR) = true
 supports(::Bayesian, ::MAP) = true
 supports(::Bayesian, ::Gibbs) = true
+supports(::Bayesian, ::EmpiricalBayes) = true
 supports(::Bayesian{<:ARDPrior}, ::MAP) = false
 supports(::Bayesian{<:ARDPrior}, ::ElementWise) = true
 
 compatible_algorithms(::Union{Additive,Multiplicative}) = "`IR()` (default)"
-compatible_algorithms(::Bayesian) = "`MAP()` (default) or `Gibbs()`"
-compatible_algorithms(::Bayesian{<:ARDPrior}) = "the element-wise algorithm (Relevance Vector Regression, default: omit the algorithm) or `Gibbs()`"
+compatible_algorithms(::Bayesian) = "`MAP()` (default), `EmpiricalBayes()` or `Gibbs()`"
+compatible_algorithms(::Bayesian{<:ARDPrior}) = "the element-wise algorithm (Relevance Vector Regression, default: omit the algorithm), `EmpiricalBayes()` or `Gibbs()`"
 
 unsupported_message(f, alg) =
     "the algorithm `$(nameof(typeof(alg)))` does not solve a $(nameof(typeof(f))) formulation with a prior `$(nameof(typeof(f.prior)))`: use $(compatible_algorithms(f))"
@@ -146,6 +148,10 @@ check_init_rule(::SCurve, R) =
     throw(ArgumentError("`SCurve` cannot be used as `init`: its level is that of the regularization term of the formulation, not of the initial Tikhonov solution"))
 check_init_rule(inits::AbstractVector, R) = foreach(init -> check_init_rule(init, R), inits)
 
+# Restrictions of an algorithm on the prior of the formulation
+check_formulation(::Algorithm, prob, f) = nothing
+check_formulation(::EmpiricalBayes, prob, f) = check_empirical_bayes(f, unknown_size(prob)[1])
+
 check_request(::Algorithm, precision) = nothing
 check_request(::Gibbs, precision) =
     precision === true && @warn "`precision = true` is not used by the Gibbs sampler (`sol.precision` is `nothing`): the posterior is given by the chains (`sol.posterior`, `posterior_covariance`, `posterior_std`, `credible_interval`)."
@@ -162,10 +168,10 @@ resolve_init(alg, s, prob, kw::NamedTuple) =
     haskey(kw, :init) ? merge(kw, (init = initial_field(alg, s, prob, kw.init),)) : kw
 
 initial_field(alg, s, prob, init) = init
-initial_field(alg::Union{IR,MAP,ElementWise}, s, prob, init) =
+initial_field(alg::Union{IR,MAP,ElementWise,EmpiricalBayes}, s, prob, init) =
     throw(ArgumentError("`init` of the algorithm `$(nameof(typeof(alg)))` must be a regularization parameter, a parameter choice rule or an InverseSolution, got $(typeof(init))"))
-initial_field(::Union{IR,MAP,ElementWise}, s, prob, init::Union{Nothing,Real,ParameterChoice}) = init
-function initial_field(::Union{IR,MAP,ElementWise}, s, prob, sol::InverseSolution)
+initial_field(::Union{IR,MAP,ElementWise,EmpiricalBayes}, s, prob, init::Union{Nothing,Real,ParameterChoice}) = init
+function initial_field(::Union{IR,MAP,ElementWise,EmpiricalBayes}, s, prob, sol::InverseSolution)
     nu, ns = unknown_size(prob)
     length(sol.u) == nu * ns ||
         throw(DimensionMismatch("initial solution of size $(size(sol.u)), expected $nu × $ns unknowns"))
@@ -191,6 +197,21 @@ function warn_convergence(sol, f, alg)
     return sol
 end
 warn_convergence(sol, f, alg::Gibbs) = warn_chains(sol, f, alg.nchains)
+
+# Empirical Bayes: model without source at least as probable, once per call (never for `NaN`: improper prior)
+warn_evidence(sol, f, alg) = sol
+function warn_evidence(sol, f, ::EmpiricalBayes)
+    (; evidence, evidence_null) = sol.hyper
+    N = length(sol.hyper.evidence)
+    null = count(evidence_null .<= evidence .+ 1e-6 .* abs.(evidence_null))
+    null == 0 && return sol
+    samples = evidence isa AbstractVector ? " for $null of $N samples (`sol.hyper.evidence`, `sol.hyper.evidence_null`)" : ""
+    bound = all(t -> evidence_shape(t) == 2, prior_terms(f.prior)) ? "" : " This comparison is conservative: for q < 2, `evidence` is an upper bound of the criterion, and a weak source may be missed."
+    @warn "EmpiricalBayes: the data are at least as well explained by noise alone as with a source$samples: the reconstruction is not reliable.$bound"
+    return sol
+end
+prior_terms(t::NormTerm) = (t,)
+prior_terms(G::Groups) = G.terms
 
 # Parameter choice rule without solution, once per call
 function warn_rule(sol, f)

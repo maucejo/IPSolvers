@@ -133,6 +133,7 @@ A start that is too regularized is the most harmful. If the initial $bold(u)$ is
 
 - check that the reconstructed field is not close to zero and that the residual is consistent with the noise level;
 - compare the solutions obtained from two or three starting points (`LCurve()`, `GCV()`, `BayesEstimator()`), and from different initial shapes;
+- start from the #link(<marginal-likelihood>)[empirical Bayes] solution, `init = solve(prob, f, EmpiricalBayes())` with fixed shapes, which does not depend on an initial parameter;
 - give `R` when the noise level is known: with $tau_n$ fixed, one source of degeneracy disappears.
 
 == Estimated or fixed hyperparameters
@@ -148,6 +149,93 @@ Bayesian(Lq(2.0); τn = 1.0, τs = 0.5, q = Fixed())  # all fixed: exact Gaussia
 ```
 
 With `R` the exact noise covariance, $tau_n = 1$; when only the relative variances are known, $tau_n$ is estimated as a global scale factor.
+
+= Marginal likelihood: empirical Bayes <marginal-likelihood>
+
+`MAP()` maximizes the joint posterior of $bold(u)$ and of the precisions. The updates of the precisions treat the current $bold(u)$ as if it were exactly known, which is the origin of the degenerate mode described #link(<starting-point>)[above]. The algorithm `EmpiricalBayes()` removes $bold(u)$ from the problem before estimating the precisions: it maximizes the *marginal likelihood* of the data, or evidence @MacKay1992,
+
+$ p(bold(y) | tau_n, bold(tau_s)) = integral p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau_s)) dif bold(u), $ <eq-evidence>
+
+multiplied by the #link(<hyperpriors>)[hyperpriors] of the precisions, then returns the posterior mean of $bold(u)$ given these precisions. The shapes must be fixed:
+
+```julia
+#| eval: false
+f = Bayesian(Lq(0.5); q = Fixed())
+sol = solve(prob, f, EmpiricalBayes())
+sol = solve(prob, f, MAP(); init = sol)     # joint MAP, started from this solution
+```
+
+Its main use is the second line: a starting point of `MAP()` that does not depend on an initial regularization parameter. Used alone, it is less accurate for sparse sources, since a posterior mean is less sparse than a mode.
+
+== Gaussian priors
+
+For $q_g = 2$, $bold(y)$ is a linear combination of Gaussian vectors, hence Gaussian, with zero mean and covariance
+
+$ bold(Sigma)_y = 1 / tau_n (bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)), quad bold(D) = "diag"(tau_(s,g) slash tau_n). $
+
+Without the constant $N log 2 pi$ (real data, $-2 log p$) or $N log pi$ (complex data, $-log p$), the criterion to be minimized is the same in both cases:
+
+$ J = log abs(bold(Sigma)_y) + bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y)
+= -N log tau_n + log abs(bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)) + tau_n bold(y)^sf(H) (bold(y) - bold(H) hat(bold(u))), $ <eq-J>
+
+where $hat(bold(u)) = bold(A)^(-1) bold(H)^sf(H) bold(y)$ and $bold(A) = bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D) bold(L)$. The last term follows from the push-through identity. The quadratic term of $J$ favours a good fit, the determinant penalizes the models that could explain many other data.
+
+*EM step.* Given the precisions, the posterior of $bold(u)$ is $cal(N)(hat(bold(u)), bold(Sigma))$ with $bold(Sigma) = bold(A)^(-1) slash tau_n$. The expectation–maximization algorithm replaces, in the updates of the #link(<hyperparameter-updates>)[MAP], the squared moduli by their posterior expectations:
+
+$
+abs(v_i)^2 &-> m_i = bb(E) abs(v_i)^2 = abs(hat(v)_i)^2 + (bold(L) bold(Sigma) bold(L)^sf(H))_(i i), \
+norm(bold(r))^2 &-> bb(E) norm(bold(y) - bold(H u))^2 = norm(bold(y) - bold(H) hat(bold(u)))^2 + tr(bold(H) bold(Sigma) bold(H)^sf(H)).
+$ <eq-moments>
+
+For real and complex data alike, neglecting $b$, this gives $tau_(s,g) = M_g slash sum_i m_i$ and $tau_n = N slash bb(E) norm(bold(r))^2$. The posterior variances prevent the loop of the joint MAP: when $hat(bold(u))$ is small because the regularization is too strong, the variance $(bold(L) bold(Sigma) bold(L)^sf(H))_(i i)$ remains close to the prior variance $1 slash tau_(s,g)$, and $tau_(s,g)$ does not increase without reason.
+
+The moments use the factorization of the last solve. With $bold(A) = bold(C)^sf(H) bold(C)$ (normal equations), $(bold(L) bold(A)^(-1) bold(L)^sf(H))_(i i) = norm(bold(C)^(-sf(H)) bold(L)^sf(H) bold(e)_i)^2$ and $tr(bold(H) bold(A)^(-1) bold(H)^sf(H)) = n_u - sum_i D_i (bold(L) bold(A)^(-1) bold(L)^sf(H))_(i i)$. With the Woodbury identity, $bold(K) = bold(H) bold(L)^(-1)$ and $bold(I) + bold(K) bold(D)^(-1) bold(K)^sf(H) = bold(C)^sf(H) bold(C)$, they are $1 slash D_i - t_i$ and $sum_i D_i t_i$, with $t_i = norm(bold(C)^(-sf(H)) bold(K) bold(e)_i)^2 slash D_i^2$.
+
+== Non-Gaussian priors: a lower bound
+
+For $q_g < 2$, the integral @eq-evidence has no closed form. The function $t |-> t^(q slash 2)$ being concave, it lies below its tangent at any $m_i > 0$:
+
+$ abs(v_i)^q <= q / 2 m_i^(q slash 2 - 1) abs(v_i)^2 + (1 - q / 2) m_i^(q slash 2). $
+
+Each prior is thus bounded from below by a Gaussian function of $v_i$, of precision $tau_s W_i$ with
+
+$ W_i = a space.hair m_i^((q - 2) slash 2), quad a = 1 "(real)" "or" q slash 2 "(complex)". $ <eq-eb-weights>
+
+These are the #link("algorithms.html")[IR weights], with $sqrt(m_i)$ in place of $max(epsilon, abs(v_i))$. Integrating the bounds gives an upper bound $J_B >= J$ of the criterion, which is @eq-J with $bold(D) = "diag"(tau_(s,g) W_i slash tau_n)$ plus a term that depends on $tau_(s,g)$ and $m_i$ only. Since the expectation of the bound is minimal for $m_i = bb(E) abs(v_i)^2$, the same moments @eq-moments are used, and the update of $tau_(s,g)$ is that of the MAP with $sum_i m_i^(q slash 2)$ in place of $norm(bold(v)_g)_q^q$. No damping is needed: the variance keeps $m_i > 0$.
+
+The gap $J_B - J$ depends on $q$. Comparing values of $J_B$ obtained with different shapes would therefore be misleading, and estimating $q$ by minimizing $J_B$ as well: this is why the algorithm requires `q = Fixed()`.
+
+== Scale step
+
+The EM algorithm is slow when a variance must change by several orders of magnitude, e.g. for a group without source or a very bad starting point. Every other iteration is therefore a majorization–minimization step @Wipf2011 on the scale $kappa_g$ of the variances $gamma_i = 1 slash (tau_(s,g) W_i)$ of each group.
+
+The transformation $m_i -> kappa m_i$, $tau_(s,g) -> kappa^(-q_g slash 2) tau_(s,g)$ multiplies $gamma_i$ by $kappa$ and leaves the difference between $J_B$ and the Gaussian criterion @eq-J unchanged. Only the latter has to be reduced. It is the sum of:
+
+- $log abs(bold(Sigma)_y)$, a concave function of the variances $(1 slash tau_n, bold(gamma))$, bounded from above by its tangent;
+- $bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y) = min_bold(u) {tau_n norm(bold(y) - bold(H u))^2 + sum_i abs(v_i)^2 slash gamma_i}$, bounded by the value at the current $hat(bold(u))$.
+
+The sum of the two bounds has an explicit minimum:
+
+$
+kappa_g^2 = (sum_(i in g) abs(hat(v)_i)^2 slash gamma_i) / (M_g - sum_(i in g) (bold(L) bold(Sigma) bold(L)^sf(H))_(i i) slash gamma_i), quad
+tau_n^2 <- (tau_n (N - tau_n tr(bold(H) bold(Sigma) bold(H)^sf(H)))) / norm(bold(y) - bold(H) hat(bold(u)))^2.
+$ <eq-scale>
+
+Both steps decrease $J_B$ (plus the small terms due to $b$). The iterations stop when two successive variations of $hat(bold(u))$ are below `tol`.
+
+== Smoothing operators
+
+- Square and invertible $bold(L)$: no change.
+- Rectangular $bold(L)$ with independent rows, e.g. `diff_operator(n, 2)`: the prior is uniform in the null space of $bold(L)$. The criterion is then defined up to a constant that depends on $bold(L)$ only.
+- Dependent rows, e.g. the square operator `diff_operator(n, 1)`: for $q_g = 2$, $M_g$ is replaced by the rank of $bold(L)_g$. For $q_g < 2$ and for `ARD`, the components of $bold(L u)$ cannot be independent and an `ArgumentError` is thrown.
+
+== Is there a source in the data?
+
+The value of the criterion, `sol.hyper.evidence`, can be compared with that of the model without source, $bold(y) tilde cal(N)(bold(0), bold(R) slash tau_n)$, given by `sol.hyper.evidence_null`:
+
+$ J_0 = cases(N + N log(norm(bold(y))^2 slash N) quad & "if" tau_n "is estimated,", tau_n norm(bold(y))^2 - N log tau_n & "if" tau_n "is fixed,") $
+
+for the data whitened by $bold(R)$. `solve` displays a warning when $J_0$ is not greater than the criterion. For $q_g < 2$, the criterion is overestimated: a weak source may be missed, but a source is not preferred by mistake because of the bound. When $bold(L)$ has a null space, the two values are not comparable and `evidence_null` is `NaN`.
 
 = Relevance vector regression
 
@@ -165,6 +253,15 @@ bold(u) = (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(Lambda) bold(L))^(-1) bold
 $
 
 (and the update of $tau_n$ if estimated), where $k = 1$ for real and $k = 2$ for complex data and $bold(tau_s)$ is the vector of prior precisions. The precisions of the irrelevant components grow without bound, which drives them to zero: the prior is Gaussian component-wise, but the resulting estimate is sparse. The algorithm is initialized with $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$ @Kim2007.
+
+*Difference with the relevance vector machine.* The default algorithm is a *joint* MAP: $tau_(s i)$ is updated from $|v_i|^2$ alone, $bold(u)$ being considered as known. The relevance vector machine @Tipping2001 maximizes the #link(<marginal-likelihood>)[marginal likelihood]: its updates contain the posterior variance, $1 slash tau_(s i) = |hat(v)_i|^2 + (bold(L) bold(Sigma) bold(L)^sf(H))_(i i)$. It is obtained with
+
+```julia
+#| eval: false
+solve(prob, Bayesian(ARD()), EmpiricalBayes())
+```
+
+Both share the same solution only when the posterior variances are negligible. Without them, a component that becomes small is driven to zero and cannot come back; the joint MAP is thus sparser and faster, but can eliminate all the components of a distributed source. The EM algorithm needs thousands of iterations for the irrelevant components; the bounds of the #link(<eq-scale>)[scale step] are used for each component instead: $gamma_i^2 = |hat(v)_i|^2 slash z_i$ with $gamma_i = 1 slash tau_(s i)$ and $z_i = tau_(s i) (1 - tau_(s i) (bold(L) bold(Sigma) bold(L)^sf(H))_(i i))$.
 
 #calepin.elements.callout(kind: "note")[
 *Role of $bold(b)$: a floor on the variances.* With $a_i = 1$, the hyperprior carries no preference on $tau_(s i)$, and $b$ is only a numerical safeguard. Since $phi = k slash 2$, the update also reads
