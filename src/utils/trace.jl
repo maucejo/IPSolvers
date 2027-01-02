@@ -100,7 +100,7 @@ end
 Weights of the last iteration of an algorithm (field `weights` of the [`InverseSolution`](@ref)). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τs Wᵢ))` (`τn D = τs W`), equivalent to the prior of the formulation at the solution. See [`prior_precision`](@ref), [`prior_analysis`](@ref), [`filter_analysis`](@ref) and [`parameter_analysis`](@ref).
 
 **Fields**
-- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem): `|v|^(q-2)` for real data and `(q/2)|v|^(q-2)` for complex data for an `Lq` term, up to the damping near zero; ones for an `ARD` prior, whose parameters are element-wise
+- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem): `|v|^(q-2)` for real data and `(q/2)|v|^(q-2)` for complex data for an `Lq` term, up to the damping near zero (posterior second moment `E|v|²` in place of `|v|²` for `EmpiricalBayes`); ones for an `ARD` prior, whose parameters are element-wise
 - `λ` - `Vector{Float64}` or `Matrix{Float64}`: regularization parameters `sol.λ = τs/τn`, one per group (repeated if the parameter is common to all of them) or element-wise for an `ARD` prior
 
 The property `D` is the matrix `D = λ W`, computed at each access.

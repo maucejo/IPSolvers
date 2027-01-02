@@ -13,6 +13,7 @@ This page lists the changes between the versions of `SourceEstimation.jl`. The p
 
 == Improvements
 
+- New algorithm `EmpiricalBayes()` of the `Bayesian` formulation, for fixed shapes: the precisions maximize the marginal likelihood, $bold(u)$ being integrated out (see the #link("../theory/bayesian.html#marginal-likelihood")[theory page]). It provides a starting point of `MAP` that does not depend on an initial parameter, one regularization parameter per group, the relevance vector machine for an `ARD` prior, and a comparison with the model without source (`sol.hyper.evidence`, `sol.hyper.evidence_null`).
 - `IR` and `MAP`: the keyword `damping` selects the damping of the iteratively reweighted weights, `FixedDamping()` (default, unchanged) or `AdaptiveDamping()`, which computes it again at each iteration (see the #link("../theory/algorithms.html#damping")[theory page]).
 
 = v0.6.0
