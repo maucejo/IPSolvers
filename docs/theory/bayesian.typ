@@ -180,14 +180,14 @@ $ J = log abs(bold(Sigma)_y) + bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y)
 
 where $hat(bold(u)) = bold(A)^(-1) bold(H)^sf(H) bold(y)$ and $bold(A) = bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D) bold(L)$. The last term follows from the push-through identity. The quadratic term of $J$ favours a good fit, the determinant penalizes the models that could explain many other data.
 
-*EM step.* Given the precisions, the posterior of $bold(u)$ is $cal(N)(hat(bold(u)), bold(Sigma))$ with $bold(Sigma) = bold(A)^(-1) slash tau_n$. The expectation–maximization algorithm replaces, in the updates of the #link(<hyperparameter-updates>)[MAP], the squared moduli by their posterior expectations:
+*EM step.* Given the precisions, the posterior of $bold(u)$ is $cal(N)(bold(u)|hat(bold(u)), bold(Sigma))$ with $bold(Sigma) = bold(A)^(-1) slash tau_n$. The expectation–maximization algorithm replaces, in the updates of the #link(<hyperparameter-updates>)[MAP], the squared moduli by their posterior expectations:
 
 $
-abs(v_i)^2 &-> m_i = bb(E) abs(v_i)^2 = abs(hat(v)_i)^2 + (bold(L) bold(Sigma) bold(L)^sf(H))_(i i), \
-norm(bold(r))^2 &-> bb(E) norm(bold(y) - bold(H u))^2 = norm(bold(y) - bold(H) hat(bold(u)))^2 + tr(bold(H) bold(Sigma) bold(H)^sf(H)).
+abs(v_i)^2 &-> m_i = bb(E)[abs(v_i)^2] = abs(hat(v)_i)^2 + (bold(L) bold(Sigma) bold(L)^sf(H))_(i i), \
+norm(bold(r))^2 &-> bb(E)[norm(bold(y) - bold(H u))^2] = norm(bold(y) - bold(H) hat(bold(u)))^2 + tr(bold(H) bold(Sigma) bold(H)^sf(H)).
 $ <eq-moments>
 
-For real and complex data alike, neglecting $b$, this gives $tau_(s,g) = M_g slash sum_i m_i$ and $tau_n = N slash bb(E) norm(bold(r))^2$. The posterior variances prevent the loop of the joint MAP: when $hat(bold(u))$ is small because the regularization is too strong, the variance $(bold(L) bold(Sigma) bold(L)^sf(H))_(i i)$ remains close to the prior variance $1 slash tau_(s,g)$, and $tau_(s,g)$ does not increase without reason.
+For real and complex data alike, neglecting $b$, this gives $tau_(s,g) = M_g slash sum_i m_i$ and $tau_n = N slash bb(E)[norm(bold(r))^2]$. The posterior variances prevent the loop of the joint MAP: when $hat(bold(u))$ is small because the regularization is too strong, the variance $(bold(L) bold(Sigma) bold(L)^sf(H))_(i i)$ remains close to the prior variance $1 slash tau_(s,g)$, and $tau_(s,g)$ does not increase without reason.
 
 The moments use the factorization of the last solve. With $bold(A) = bold(C)^sf(H) bold(C)$ (normal equations), $(bold(L) bold(A)^(-1) bold(L)^sf(H))_(i i) = norm(bold(C)^(-sf(H)) bold(L)^sf(H) bold(e)_i)^2$ and $tr(bold(H) bold(A)^(-1) bold(H)^sf(H)) = n_u - sum_i D_i (bold(L) bold(A)^(-1) bold(L)^sf(H))_(i i)$. With the Woodbury identity, $bold(K) = bold(H) bold(L)^(-1)$ and $bold(I) + bold(K) bold(D)^(-1) bold(K)^sf(H) = bold(C)^sf(H) bold(C)$, they are $1 slash D_i - t_i$ and $sum_i D_i t_i$, with $t_i = norm(bold(C)^(-sf(H)) bold(K) bold(e)_i)^2 slash D_i^2$.
 
@@ -197,11 +197,11 @@ For $q_g < 2$, the integral @eq-evidence has no closed form. The function $t |->
 
 $ abs(v_i)^q <= q / 2 m_i^(q slash 2 - 1) abs(v_i)^2 + (1 - q / 2) m_i^(q slash 2). $
 
-Each prior is thus bounded from below by a Gaussian function of $v_i$, of precision $tau_s W_i$ with
+Each prior is thus bounded from below by a Gaussian function of $v_i$, of precision $tau_s W_i$ with:
 
 $ W_i = a space.hair m_i^((q - 2) slash 2), quad a = 1 "(real)" "or" q slash 2 "(complex)". $ <eq-eb-weights>
 
-These are the #link("algorithms.html")[IR weights], with $sqrt(m_i)$ in place of $max(epsilon, abs(v_i))$. Integrating the bounds gives an upper bound $J_B >= J$ of the criterion, which is @eq-J with $bold(D) = "diag"(tau_(s,g) W_i slash tau_n)$ plus a term that depends on $tau_(s,g)$ and $m_i$ only. Since the expectation of the bound is minimal for $m_i = bb(E) abs(v_i)^2$, the same moments @eq-moments are used, and the update of $tau_(s,g)$ is that of the MAP with $sum_i m_i^(q slash 2)$ in place of $norm(bold(v)_g)_q^q$. No damping is needed: the variance keeps $m_i > 0$.
+These are the #link("algorithms.html")[IR weights], with $sqrt(m_i)$ in place of $max(epsilon, abs(v_i))$. Integrating the bounds gives an upper bound $J_B >= J$ of the criterion, which is @eq-J with $bold(D) = "diag"(tau_(s,g) W_i slash tau_n)$ plus a term that depends on $tau_(s,g)$ and $m_i$ only. Since the expectation of the bound is minimal for $m_i = bb(E)[abs(v_i)^2]$, the same moments @eq-moments are used, and the update of $tau_(s,g)$ is that of the MAP with $sum_i m_i^(q slash 2)$ in place of $norm(bold(v)_g)_q^q$. No damping is needed: the variance keeps $m_i > 0$.
 
 The gap $J_B - J$ depends on $q$. Comparing values of $J_B$ obtained with different shapes would therefore be misleading, and estimating $q$ by minimizing $J_B$ as well: this is why the algorithm requires `q = Fixed()`.
 
@@ -231,7 +231,7 @@ Both steps decrease $J_B$ (plus the small terms due to $b$). The iterations stop
 
 == Is there a source in the data?
 
-The value of the criterion, `sol.hyper.evidence`, can be compared with that of the model without source, $bold(y) tilde cal(N)(bold(0), bold(R) slash tau_n)$, given by `sol.hyper.evidence_null`:
+The value of the criterion, `sol.hyper.evidence`, can be compared with that of the model without source, $bold(y) tilde cal(N)(bold(y)|bold(0), bold(R) slash tau_n)$, given by `sol.hyper.evidence_null`:
 
 $ J_0 = cases(N + N log(norm(bold(y))^2 slash N) quad & "if" tau_n "is estimated,", tau_n norm(bold(y))^2 - N log tau_n & "if" tau_n "is fixed,") $
 

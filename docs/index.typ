@@ -19,7 +19,7 @@ include(isfile("_lib/setup.jl") ? "_lib/setup.jl" : "../_lib/setup.jl")
 ```
 
 // Updated by _lib/make_api.jl
-#let version = "0.6.0"
+#let version = "0.7.0"
 
 #hero(
   version: version,

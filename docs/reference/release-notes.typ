@@ -9,7 +9,7 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
-= Unreleased
+= v0.7.0
 
 == Improvements
 

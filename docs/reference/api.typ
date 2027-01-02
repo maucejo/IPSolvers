@@ -9,7 +9,7 @@
 
 #title()
 
-This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.6.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
+This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.7.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
 
 ```julia
 #| eval: false
