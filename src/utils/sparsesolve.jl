@@ -80,14 +80,14 @@ Linear system of a sparse operator. The sparsity pattern of `A = Hᴴ H + Lᴴ D
 - `x` - `Vector`: solution `vec(U)`
 - `r` - `Vector`: residual `y - H vec(U)`
 """
-struct SparseSystem{C<:SparseCache, S<:SmoothingOperator, T, TL, F}
+struct SparseSystem{C<:SparseCache, S<:SmoothingOperator, T, TL, F<:Base.RefValue}
     c::C
     S::S
     Lt::SparseMatrixCSC{TL,Int}
     A::SparseMatrixCSC{T,Int}
     G::Vector{T}
     pos::Vector{Int}
-    F::Base.RefValue{Union{Nothing,F}}
+    F::F
     x::Vector{T}
     r::Vector{T}
 end

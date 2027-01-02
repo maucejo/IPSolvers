@@ -78,7 +78,7 @@ Global minimum of `f` over a grid, refined by [`brent`](@ref) between the neighb
 """
 function grid_minimize(f, grid)
     g(x) = (v = f(x); isnan(v) ? Inf : v)
-    vals = g.(grid)
+    vals = [g(x) for x in grid]      # not `g.(grid)`: Julia 1.10 does not infer nested broadcasts (the criteria use some)
     i = argmin(vals)
     a, b = grid[max(i - 1, firstindex(grid))], grid[min(i + 1, lastindex(grid))]
     a == b && return grid[i]
@@ -99,7 +99,7 @@ Lowest interior local minimum of `f` over a grid, refined by [`brent`](@ref). Th
 - `x` - `Real`: minimizer, `NaN` if there is no interior minimum
 """
 function interior_minimum(f, grid)
-    vals = f.(grid)
+    vals = [f(x) for x in grid]
     best, fbest = NaN, Inf
     for i in (firstindex(grid) + 1):(lastindex(grid) - 1)
         vals[i] < vals[i - 1] && vals[i] <= vals[i + 1] && vals[i] < fbest || continue
