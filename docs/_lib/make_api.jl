@@ -31,7 +31,7 @@ const SECTIONS = [
     ("Bayesian L-curve", "Criteria and hyperpriors of the rule `BayesianLCurve`.",
      [:MarginalMAP, :MaximumCurvature, :MinimumSpeed, :MaximumAngularSpeed, :GammaPrior, :InverseGammaPrior, :SquareRootPrior]),
     ("Algorithms", "Resolution algorithms, passed as third argument of `solve`.",
-     [:IR, :MAP, :Gibbs, :ModeApproximation, :ScaleMixture]),
+     [:IR, :MAP, :FixedDamping, :AdaptiveDamping, :Gibbs, :ModeApproximation, :ScaleMixture]),
     ("Resolution", "Solving a problem and inspecting its solution.",
      [:solve, :InverseSolution, :SolverWeights, :SolverTrace]),
     ("Uncertainty quantification", "Posterior quantities of a solution obtained with `solve(...; precision = true)` (Gaussian approximation) or with `Gibbs()` (Markov chains).",

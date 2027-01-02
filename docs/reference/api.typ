@@ -66,6 +66,8 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-SquareRootPrior>)[`SquareRootPrior`]], [type], [Bayesian L-curve], [Square-root L-curve `(√(m τn) ‖y - Hu‖, √(K τs) ‖Lu‖)`: inverse Gamma hyperpriors built from guess values of the precisions (Antoni et al., 2023, Eq. (66)).],
   [#link(<api-IR>)[`IR`]], [type], [Algorithms], [Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020).],
   [#link(<api-MAP>)[`MAP`]], [type], [Algorithms], [Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019).],
+  [#link(<api-FixedDamping>)[`FixedDamping`]], [type], [Algorithms], [Damping `ε_g` of each group set once and for all to the 5 % quantile of `|L_g u_g|` at the initial solution (default, rule used throughout the papers).],
+  [#link(<api-AdaptiveDamping>)[`AdaptiveDamping`]], [type], [Algorithms], [Damping `ε_g` of each group computed again at each IR iteration, as the 5 % quantile of `|L_g u_g|` at the current iterate, with a lower bound `floor * maximum(|L_g u_g|)`, independent of the units.],
   [#link(<api-Gibbs>)[`Gibbs`]], [type], [Algorithms], [Full Bayesian inference of the hierarchical model of #link(<api-Bayesian>)[`Bayesian`] (Aucejo & De Smet, MSSP 2018).],
   [#link(<api-ModeApproximation>)[`ModeApproximation`]], [type], [Algorithms], [Draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler as in Aucejo & De Smet (MSSP 2018, Eqs. (34)–(36)), default: Gaussian approximation of its full conditional at its mode, computed by the IR algorithm, with the precision `τn (Hᴴ H + Lᴴ D L)` of the last IR solve.],
   [#link(<api-ScaleMixture>)[`ScaleMixture`]], [type], [Algorithms], [Exact draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler, by data augmentation.],
@@ -1419,10 +1421,18 @@ Resolution algorithms, passed as third argument of `solve`.
 
 ```julia
 #| eval: false
-IR()
+IR(; damping = FixedDamping())
 ```
 
 Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020). Algorithm of the additive and multiplicative formulations.
+
+*Inputs*
+
+- `damping` - `DampingRule`: damping parameter of the weights, #link(<api-FixedDamping>)[`FixedDamping`] (default) or #link(<api-AdaptiveDamping>)[`AdaptiveDamping`]
+
+*Outputs*
+
+- `alg` - `IR`: algorithm, to be passed to #link(<api-solve>)[`solve`]
 
 *Example*
 
@@ -1431,6 +1441,7 @@ Iteratively Reweighted algorithm derived from the direct application of the firs
 # same as solve(prob, Multiplicative(Lq(1.0)))
 sol = solve(prob, Multiplicative(Lq(1.0)), IR())
 sol.iterations, sol.converged
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = AdaptiveDamping()))
 ```
 
 *References*
@@ -1449,10 +1460,18 @@ sol.iterations, sol.converged
 
 ```julia
 #| eval: false
-MAP()
+MAP(; damping = FixedDamping())
 ```
 
 Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for #link(<api-Bayesian>)[`Bayesian`] with `Lq` priors.
+
+*Inputs*
+
+- `damping` - `DampingRule`: damping parameter of the weights of the `u`-step (IR algorithm), #link(<api-FixedDamping>)[`FixedDamping`] (default) or #link(<api-AdaptiveDamping>)[`AdaptiveDamping`]
+
+*Outputs*
+
+- `alg` - `MAP`: algorithm, to be passed to #link(<api-solve>)[`solve`]
 
 *Example*
 
@@ -1465,6 +1484,67 @@ sol = solve(prob, Bayesian(Lq(1.0)), MAP())
 *References*
 
 - M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 126:98–115, 2019. #link("https://doi.org/10.1016/j.ymssp.2019.02.021")[doi:10.1016/j.ymssp.2019.02.021]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `FixedDamping` <api-FixedDamping>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+FixedDamping()
+```
+
+Damping `ε_g` of each group set once and for all to the 5 % quantile of `|L_g u_g|` at the initial solution (default, rule used throughout the papers). For `q < 2`, the result depends on the initial solution through `ε_g`.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = FixedDamping())) # same as IR()
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. _Mechanical Systems and Signal Processing_, 140:106887, 2020. #link("https://doi.org/10.1016/j.ymssp.2020.106887")[doi:10.1016/j.ymssp.2020.106887]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `AdaptiveDamping` <api-AdaptiveDamping>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+AdaptiveDamping(; floor = 1e-8)
+```
+
+Damping `ε_g` of each group computed again at each IR iteration, as the 5 % quantile of `|L_g u_g|` at the current iterate, with a lower bound `floor * maximum(|L_g u_g|)`, independent of the units.
+
+The damping no longer refers to the initial solution, which reduces its influence, but does not remove the local minima of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations). When more than 5 % of the components vanish, `ε_g` decreases down to its lower bound: the solution is sparser and the weights span more orders of magnitude than with #link(<api-FixedDamping>)[`FixedDamping`], and the convergence can be slower, for `q = 1` in particular.
+
+*Inputs*
+
+- `floor` - `Real`: lower bound of `ε_g`, relative to the largest component of `|L_g u_g|` (`0 < floor < 1`)
+
+*Outputs*
+
+- `rule` - `AdaptiveDamping`: damping rule, to be passed to #link(<api-IR>)[`IR`] or #link(<api-MAP>)[`MAP`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(0.5)), IR(damping = AdaptiveDamping()))
+sol = solve(prob, Bayesian(Lq(0.5); q = Fixed()), MAP(damping = AdaptiveDamping(floor = 1e-6)))
+```
 
 ]
 

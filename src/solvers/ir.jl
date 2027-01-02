@@ -78,7 +78,7 @@ Iteratively Reweighted (IR) fixed point started from `U`. The stopping criterion
 - `R` - `Regularization`: assembled regularization
 - `formulation` - `Additive` or `Multiplicative`: rule updating the regularization parameter
 - `U` - `AbstractMatrix`: starting point (`nu × ns`), not modified
-- `ε` - `AbstractVector{<:Real}`: damping parameter of each group
+- `ε` - `AbstractVector{<:Real}` or `UpdatedDamping`: damping parameter of each group, constant or updated at each iteration (see `damping_parameters`)
 - `tol` - `Real`: tolerance of the stopping criterion
 - `maxiter` - `Integer`: maximum number of iterations
 - `rec` - `NoTrace` or `TraceRecorder`: recorder of the iterations
@@ -101,7 +101,8 @@ function reweighting(sys, R::Regularization, f::Formulation, U, ε; tol, maxiter
     local λ
     converged = false
     for _ in 1:maxiter
-        reweight!(W, P, R, apply!(V, R.L, U), ε)
+        LU = apply!(V, R.L, U)
+        reweight!(W, P, R, LU, current_damping!(ε, R, LU))
         λ = regularization_parameter(f, sys, R, U, W, P)
         scale_weights!(D, W, λ, R)
         weighted_solve!(Unew, sys, D)
@@ -183,15 +184,15 @@ IR resolution of the additive and multiplicative formulations, the whole problem
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), noise and signal precisions (`hyper.τn`, `hyper.τs`), convergence information and, if requested, posterior precision
 """
-function solve_joint(prob::InverseProblem, f::Union{Additive,Multiplicative}, ::IR; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init = default_init(f), trace = false)
+function solve_joint(prob::InverseProblem, f::Union{Additive,Multiplicative}, alg::IR; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init = default_init(f), trace = false)
     c, reg = setup(prob, f.prior, R)
-    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, starting_point(init, c), recorder(trace))
+    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, starting_point(init, c), recorder(trace), alg.damping)
 end
 
 # Function barrier: the types of the cache (regime of the problem) and of the smoothing operator (identity, invertible or not) depend on the values of the data, the solver is compiled for the concrete types.
-function ir_solve(prob, f, c, reg, τnspec, request, tol, maxiter, init, rec)
+function ir_solve(prob, f, c, reg, τnspec, request, tol, maxiter, init, rec, rule)
     sys = linear_system(c, reg.L)
-    st = ir_fixed_point(f, sys, reg, init; tol, maxiter, rec)
+    st = ir_fixed_point(f, sys, reg, init; tol, maxiter, rec, rule)
     hyper = with_rule_status(fixed_point_hyperparameters(τnspec, c, reg, st.λ, st.U), selection_status(f, c, reg, st.U, st.W))
     Q, post = posterior_output(request, c, reg.L, st.D, hyper.τn)
     return InverseSolution(output_shape(prob, st.U), st.λ, hyper,
@@ -223,15 +224,15 @@ function fixed_point_hyperparameters(τnspec, c, reg, λ, U)
 end
 
 # Initial solution (Tikhonov, or given by the user), then IR fixed point
-function ir_fixed_point(f::Formulation, sys, reg, init; tol, maxiter, rec = NoTrace())
+function ir_fixed_point(f::Formulation, sys, reg, init; tol, maxiter, rec = NoTrace(), rule = FixedDamping())
     U0 = initial_solution(sys, reg, init)[1]
-    ε = dampings(reg, apply(reg.L, U0))
+    ε = damping_parameters(rule, reg, apply(reg.L, U0))
     return reweighting(sys, reg, f, U0, ε; tol, maxiter, rec)
 end
 
 # Additive regularization with quadratic terms only (Lq(2) everywhere): the IR weights are constant (W = 1), the problem is a (generalized, possibly multi-parameter) Tikhonov regularization and the initial solution is the final one — a single linear solve.
-function ir_fixed_point(f::Additive, sys, reg, init; tol, maxiter, rec = NoTrace())
-    is_quadratic(reg) || return invoke(ir_fixed_point, Tuple{Formulation,Any,Any,Any}, f, sys, reg, init; tol, maxiter, rec)
+function ir_fixed_point(f::Additive, sys, reg, init; tol, maxiter, rec = NoTrace(), rule = FixedDamping())
+    is_quadratic(reg) || return invoke(ir_fixed_point, Tuple{Formulation,Any,Any,Any}, f, sys, reg, init; tol, maxiter, rec, rule)
     c = sys.c
     T = real(eltype(c))
     W = ones(T, reg.nout, c.ns)

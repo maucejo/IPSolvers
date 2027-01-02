@@ -8,27 +8,92 @@ Resolution algorithm, passed as third argument of [`solve`](@ref).
 abstract type Algorithm end
 
 """
-    IR()
+    DampingRule
+
+Choice of the damping parameter `ε` of the IR weights `max(ε, |v|)^(q-2)`, which avoids infinite weights for `q < 2`: [`FixedDamping`](@ref) (default) or [`AdaptiveDamping`](@ref). Keyword `damping` of [`IR`](@ref) and [`MAP`](@ref).
+"""
+abstract type DampingRule end
+
+"""
+    FixedDamping()
+
+Damping `ε_g` of each group set once and for all to the 5 % quantile of `|L_g u_g|` at the initial solution (default, rule used throughout the papers). For `q < 2`, the result depends on the initial solution through `ε_g`.
+
+**Example**
+```julia
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = FixedDamping())) # same as IR()
+```
+
+**References**
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. *Mechanical Systems and Signal Processing*, 140:106887, 2020. [doi:10.1016/j.ymssp.2020.106887](https://doi.org/10.1016/j.ymssp.2020.106887)
+"""
+struct FixedDamping <: DampingRule end
+
+"""
+    AdaptiveDamping(; floor = 1e-8)
+
+Damping `ε_g` of each group computed again at each IR iteration, as the 5 % quantile of `|L_g u_g|` at the current iterate, with a lower bound `floor * maximum(|L_g u_g|)`, independent of the units.
+
+The damping no longer refers to the initial solution, which reduces its influence, but does not remove the local minima of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations). When more than 5 % of the components vanish, `ε_g` decreases down to its lower bound: the solution is sparser and the weights span more orders of magnitude than with [`FixedDamping`](@ref), and the convergence can be slower, for `q = 1` in particular.
+
+**Inputs**
+- `floor` - `Real`: lower bound of `ε_g`, relative to the largest component of `|L_g u_g|` (`0 < floor < 1`)
+
+**Outputs**
+- `rule` - `AdaptiveDamping`: damping rule, to be passed to [`IR`](@ref) or [`MAP`](@ref)
+
+**Example**
+```julia
+sol = solve(prob, Multiplicative(Lq(0.5)), IR(damping = AdaptiveDamping()))
+sol = solve(prob, Bayesian(Lq(0.5); q = Fixed()), MAP(damping = AdaptiveDamping(floor = 1e-6)))
+```
+"""
+struct AdaptiveDamping <: DampingRule
+    floor::Float64
+    function AdaptiveDamping(; floor::Real = 1e-8)
+        0 < floor < 1 || throw(ArgumentError("the floor of the damping is relative to the largest component: it must be in ]0, 1[, got $floor"))
+        return new(floor)
+    end
+end
+
+"""
+    IR(; damping = FixedDamping())
 
 Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020). Algorithm of the additive and multiplicative formulations.
+
+**Inputs**
+- `damping` - `DampingRule`: damping parameter of the weights, [`FixedDamping`](@ref) (default) or [`AdaptiveDamping`](@ref)
+
+**Outputs**
+- `alg` - `IR`: algorithm, to be passed to [`solve`](@ref)
 
 **Example**
 ```julia
 # same as solve(prob, Multiplicative(Lq(1.0)))
 sol = solve(prob, Multiplicative(Lq(1.0)), IR())
 sol.iterations, sol.converged
+sol = solve(prob, Multiplicative(Lq(1.0)), IR(damping = AdaptiveDamping()))
 ```
 
 **References**
 - M. Aucejo, O. De Smet. Multi-parameter multiplicative regularization: an application to force reconstruction problems. *Journal of Sound and Vibration*, 469:115135, 2020. [doi:10.1016/j.jsv.2019.115135](https://doi.org/10.1016/j.jsv.2019.115135)
 - M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. *Mechanical Systems and Signal Processing*, 140:106887, 2020. [doi:10.1016/j.ymssp.2020.106887](https://doi.org/10.1016/j.ymssp.2020.106887)
 """
-struct IR <: Algorithm end
+struct IR{D<:DampingRule} <: Algorithm
+    damping::D
+end
+IR(; damping::DampingRule = FixedDamping()) = IR(damping)
 
 """
-    MAP()
+    MAP(; damping = FixedDamping())
 
 Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for [`Bayesian`](@ref) with `Lq` priors.
+
+**Inputs**
+- `damping` - `DampingRule`: damping parameter of the weights of the `u`-step (IR algorithm), [`FixedDamping`](@ref) (default) or [`AdaptiveDamping`](@ref)
+
+**Outputs**
+- `alg` - `MAP`: algorithm, to be passed to [`solve`](@ref)
 
 **Example**
 ```julia
@@ -39,7 +104,10 @@ sol = solve(prob, Bayesian(Lq(1.0)), MAP())
 **References**
 - M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 126:98–115, 2019. [doi:10.1016/j.ymssp.2019.02.021](https://doi.org/10.1016/j.ymssp.2019.02.021)
 """
-struct MAP <: Algorithm end
+struct MAP{D<:DampingRule} <: Algorithm
+    damping::D
+end
+MAP(; damping::DampingRule = FixedDamping()) = MAP(damping)
 
 """
     USampler
